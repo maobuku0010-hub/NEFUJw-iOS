@@ -30,7 +30,7 @@ final class PageFetcher: NSObject, WKNavigationDelegate {
             timeoutTask = Task { [weak self] in
                 try? await Task.sleep(nanoseconds: UInt64(max(timeout, 1) * 1_000_000_000))
                 guard !Task.isCancelled else { return }
-                await self?.finishLoad(false)
+                self?.finishLoad(false)
             }
             var request = URLRequest(url: url)
             request.cachePolicy = .reloadIgnoringLocalCacheData
@@ -177,7 +177,7 @@ final class WebSession {
         let fetcher = PageFetcher()
         defer { fetcher.close() }
         guard await fetcher.load(url, timeout: timeout) else { return nil }
-        if postScript == nil {
+        guard let postScript else {
             return await fetcher.evaluate(script)
         }
         _ = await fetcher.evaluate(script)
