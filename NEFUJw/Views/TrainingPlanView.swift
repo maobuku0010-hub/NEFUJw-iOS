@@ -1,0 +1,238 @@
+import Foundation
+import SwiftUI
+
+@MainActor
+struct TrainingPlanView: View {
+    @EnvironmentObject private var model: AppModel
+    @State private var filters = TrainingPlanFilters()
+    @State private var initialized = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            filterArea
+            notices
+            content
+        }
+        .navigationTitle("培养方案")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                if model.trainingPlanLoading {
+                    ProgressView()
+                } else {
+                    Button {
+                        Task { @MainActor in await refresh() }
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
+                    }
+                    .accessibilityLabel("刷新培养方案")
+                }
+            }
+        }
+        .task {
+            if !initialized {
+                filters = model.trainingPlanFilters
+                initialized = true
+            }
+            await model.autoRefreshTrainingPlanIfNeeded()
+        }
+    }
+
+    private var filterArea: some View {
+        VStack(spacing: 8) {
+            HStack {
+                OptionMenu(
+                    title: "开课学期",
+                    options: model.trainingPlan?.terms ?? [],
+                    selected: filters.kkxq,
+                    disabled: model.trainingPlanLoading
+                ) { filters.kkxq = $0 }
+                Spacer()
+            }
+            .padding(.horizontal, 12)
+
+            HStack(spacing: 8) {
+                TextField("课程信息（课程名/编号）", text: $filters.kcxx)
+                    .textFieldStyle(.roundedBorder)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                Button {
+                    Task { @MainActor in await query() }
+                } label: {
+                    if model.trainingPlanLoading {
+                        ProgressView()
+                    } else {
+                        Text("查询")
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(model.trainingPlanLoading)
+            }
+            .padding(.horizontal, 12)
+        }
+        .padding(.vertical, 6)
+    }
+
+    @ViewBuilder
+    private var notices: some View {
+        if model.trainingPlanLoginExpired {
+            NoticeBanner(
+                text: "登录会话已失效，刷新时会尝试自动重新登录",
+                systemImage: "person.crop.circle.badge.exclamationmark",
+                tint: .orange,
+                actionTitle: "重试",
+                action: {
+                    Task { @MainActor in await refresh() }
+                }
+            )
+        }
+        if let error = model.trainingPlanError {
+            NoticeBanner(
+                text: error,
+                systemImage: "exclamationmark.triangle",
+                tint: .orange,
+                actionTitle: "重试",
+                action: {
+                    Task { @MainActor in await refresh() }
+                }
+            )
+        }
+        if model.trainingPlanFromCache, !model.trainingPlanLoading {
+            NoticeBanner(
+                text: "当前显示本地缓存，点右上角刷新获取最新培养方案",
+                systemImage: "internaldrive",
+                tint: .blue
+            )
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if let data = model.trainingPlan {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    summary(data)
+                    if data.rows.isEmpty {
+                        EmptyState(
+                            "暂无培养方案课程",
+                            systemImage: "list.bullet.rectangle",
+                            message: data.error.isEmpty ? "当前条件下暂无课程" : data.error
+                        )
+                    } else {
+                        LazyVStack(spacing: 10) {
+                            ForEach(data.rows.indices, id: \.self) { index in
+                                PlanCourseCardView(headers: data.headers, row: data.rows[index])
+                            }
+                        }
+                    }
+                }
+                .padding(12)
+            }
+            .refreshable { await refresh() }
+        } else if model.trainingPlanLoading {
+            LoadingState("正在加载培养方案…")
+        } else if let error = model.trainingPlanError {
+            ScrollView {
+                ErrorState(message: error) {
+                    Task { @MainActor in await refresh() }
+                }
+            }
+            .refreshable { await refresh() }
+        } else {
+            ScrollView {
+                EmptyState(
+                    "暂无培养方案",
+                    systemImage: "list.bullet.rectangle",
+                    message: "登录后下拉刷新，或在工具页网页版查看"
+                )
+            }
+            .refreshable { await refresh() }
+        }
+    }
+
+    private func summary(_ data: TrainingPlanData) -> some View {
+        let required = requiredCount(data)
+        return LazyVGrid(
+            columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)],
+            spacing: 8
+        ) {
+            StatCardView(label: "课程数", value: "\(data.rows.count)")
+            StatCardView(label: "总学分", value: formatNumber(data.totalCredits))
+            StatCardView(label: "总学时", value: "\(data.totalHours)")
+            StatCardView(label: "必修课程", value: "\(required)")
+        }
+    }
+
+    private func requiredCount(_ data: TrainingPlanData) -> Int {
+        guard let index = data.headers.firstIndex(where: { $0.contains("课程属性") }) else { return 0 }
+        return data.rows.filter { ($0[safe: index] ?? "").contains("必修") }.count
+    }
+
+    private func formatNumber(_ value: Double) -> String {
+        if value == value.rounded() {
+            return String(Int(value))
+        }
+        return String(format: "%.1f", value)
+    }
+
+    private func query() async {
+        await model.applyTrainingPlanFilters(filters)
+    }
+
+    private func refresh() async {
+        await model.loadTrainingPlan(filters: model.trainingPlanFilters, silent: false)
+    }
+}
+
+@MainActor
+struct PlanCourseCardView: View {
+    let headers: [String]
+    let row: [String]
+
+    private let shownHeaders = [
+        "开课学期", "课程编号", "开课单位", "总学时", "考核方式",
+        "课程性质", "课程属性", "考试"
+    ]
+
+    private func value(_ headerName: String) -> String {
+        guard let index = headers.firstIndex(where: { $0 == headerName }) else { return "" }
+        return row[safe: index] ?? ""
+    }
+
+    private var details: [(String, String)] {
+        var result: [(String, String)] = []
+        for header in shownHeaders {
+            let cell = value(header)
+            if !cell.isEmpty {
+                result.append((header, cell))
+            }
+        }
+        return result
+    }
+
+    var body: some View {
+        let name = value("课程名称")
+        let credit = value("学分")
+        let rows = details
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(name)
+                    .font(.headline)
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: 4)
+                if !credit.isEmpty {
+                    Text("\(credit) 学分")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.tint)
+                }
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(rows.indices, id: \.self) { index in
+                    InfoRow(label: rows[index].0, value: rows[index].1)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cardBackground()
+    }
+}
