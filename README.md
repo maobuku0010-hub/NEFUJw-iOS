@@ -62,7 +62,7 @@
 
 这是**未签名** IPA，不能直接装，需要用自己的 Apple ID 自签（见下）。
 
-> 工作流目前使用 `macos-15-intel` 运行器：GitHub 的 arm64 macOS 运行器在高峰期经常排队甚至被取消，Intel 运行器相对稳定。
+> 工作流目前使用 `macos-26-intel` 运行器：GitHub 的 arm64 macOS 运行器在高峰期经常排队甚至被取消，这里选择 Intel 运行器。
 
 ## 安装：SideStore / AltStore 自签（免费，7 天续签）
 
