@@ -62,6 +62,8 @@
 
 这是**未签名** IPA，不能直接装，需要用自己的 Apple ID 自签（见下）。
 
+> 工作流目前使用 `macos-15-intel` 运行器：GitHub 的 arm64 macOS 运行器在高峰期经常排队甚至被取消，Intel 运行器相对稳定。
+
 ## 安装：SideStore / AltStore 自签（免费，7 天续签）
 
 免费 Apple ID 签的 App 有效期 7 天，到期打不开（数据不丢），续签后恢复。
