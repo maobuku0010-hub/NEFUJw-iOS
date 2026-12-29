@@ -6,6 +6,8 @@ struct UpdateCheckView: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var model = UpdateCheckViewModel()
 
+    init() {}
+
     var body: some View {
         NavigationStack {
             ScrollView {

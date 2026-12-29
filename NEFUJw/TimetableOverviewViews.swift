@@ -14,6 +14,16 @@ struct TimetableMonthView: View {
     private let weekdaySymbols = ["一", "二", "三", "四", "五", "六", "日"]
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
 
+    init(
+        month: Binding<Date>,
+        onSelectDate: @escaping (Date) -> Void,
+        onCourseTap: @escaping (Course) -> Void
+    ) {
+        _month = month
+        self.onSelectDate = onSelectDate
+        self.onCourseTap = onCourseTap
+    }
+
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
@@ -289,6 +299,11 @@ struct TimetableYearView: View {
     private let calendar = Calendar.current
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 3)
 
+    init(year: Binding<Date>, onSelectMonth: @escaping (Date) -> Void) {
+        _year = year
+        self.onSelectMonth = onSelectMonth
+    }
+
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
@@ -457,6 +472,8 @@ struct TimetableProgressView: View {
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 2)
 
+    init() {}
+
     var body: some View {
         let levels = model.timetableProgressLevels(now: now)
         let selected = levels.first(where: { $0.kind == selectedKind }) ?? levels.first
@@ -516,7 +533,7 @@ struct TimetableProgressView: View {
                 }
                 TimetableProgressBar(
                     value: level.progress,
-                    tint: isSelected ? .accentColor : .gray.opacity(0.45)
+                    tint: isSelected ? Color.accentColor : Color.gray.opacity(0.45)
                 )
                 Text("已完成 \(level.completedPeriods) / \(level.totalPeriods) 节")
                     .font(.caption2)
