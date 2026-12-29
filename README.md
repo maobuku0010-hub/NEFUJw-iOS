@@ -94,6 +94,8 @@
 
 ## 下载与安装
 
+> **普通用户不需要 GitHub 账号，也不需要 Fork、上传仓库、运行 Actions 或自行编译。** 直接下载 Release 中的 `NEFUJw-unsigned.ipa`，按 [新手教程.md](新手教程.md) 用 iLoader 等工具自签安装即可。
+
 ### 方式一：直接下载 Releases（推荐）
 
 1. 打开 [最新 Release](https://github.com/maobuku0010-hub/NEFUJw-iOS/releases/latest)。
@@ -103,7 +105,7 @@
 
 > IPA 为未签名包，iOS 不会直接安装；自签工具及证书需自行准备。覆盖安装同 Bundle ID 通常保留数据，但请仍以备份/谨慎操作为准。
 
-### 方式二：GitHub Actions 构建产物
+### 方式二：GitHub Actions 构建产物（仅开发者/维护者）
 
 每次推送 `main` 或手动运行 **Build unsigned IPA** 工作流都会生成未签名 IPA。可在对应 Actions 运行的 Artifacts 中下载 `NEFUJw-unsigned-ipa`。
 
