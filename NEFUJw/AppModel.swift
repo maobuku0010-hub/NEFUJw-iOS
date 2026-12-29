@@ -12,6 +12,7 @@ enum SettingsKey {
     static let termAnchor = "settings.currentTermAnchor"
     static let grabberEnabled = "settings.grabberEnabled"
     static let grabberConfig = "settings.grabberConfig"
+    static let webEntry = "settings.webEntry"
 }
 
 enum CacheKey {
@@ -46,6 +47,9 @@ final class AppModel: ObservableObject {
     @Published var disclaimerAgreed = false
     @Published var grabberEnabled = false
     @Published var grabberConfig = GrabberConfig()
+    @Published var webEntryMode: WebEntryMode = .auto
+    @Published var resolvedWebEntry: WebEntryMode?
+    @Published var webEntryBusy = false
 
     // MARK: 课表
 
@@ -109,10 +113,29 @@ final class AppModel: ObservableObject {
     var autoRefreshDone: Set<String> = []
     var isAuthenticating = false
     var startupCompleted = false
+    private var webEntryResolved = false
+    private var webEntryResolving = false
     /// 当前打开的学生选课中心网页控制器，用于关闭总开关时立即停止任务。
     weak var activeGrabberController: WebController?
 
     init() {
+        let savedWebEntry = WebEntryMode(rawValue: defaults.string(forKey: SettingsKey.webEntry) ?? "") ?? .auto
+        webEntryMode = savedWebEntry
+        switch savedWebEntry {
+        case .webvpn:
+            WebSession.useWebVPN()
+            resolvedWebEntry = .webvpn
+            webEntryResolved = true
+        case .direct:
+            WebSession.useDirect()
+            resolvedWebEntry = .direct
+            webEntryResolved = true
+        case .auto:
+            WebSession.useDirect()
+            resolvedWebEntry = nil
+            webEntryResolved = false
+        }
+
         autoLoginEnabled = defaults.object(forKey: SettingsKey.autoLogin) as? Bool ?? true
         themeKey = defaults.string(forKey: SettingsKey.theme) ?? AppTheme.defaultKey
         examsInTimetable = defaults.bool(forKey: SettingsKey.examsInTimetable)
@@ -141,6 +164,78 @@ final class AppModel: ObservableObject {
         restoreCaches()
         rebuildEffectiveCourses()
         GrabberNotifier.shared.activate()
+    }
+
+    // MARK: 教务入口
+
+    var activeWebEntryTitle: String {
+        if let resolvedWebEntry { return resolvedWebEntry.title }
+        return "检测中…"
+    }
+
+    var isWebVPNActive: Bool {
+        if let resolvedWebEntry { return resolvedWebEntry == .webvpn }
+        return webEntryMode == .webvpn
+    }
+
+    private var webVPNLoginMessage: String {
+        let prefix = webEntryMode == .auto && resolvedWebEntry == .webvpn ? "直连暂不可用，已切换到 WebVPN。" : ""
+        return prefix + "WebVPN 需要统一身份认证（含验证码）：请到 设置 → 应用内登录 完成登录，返回后点“检测登录状态”。"
+    }
+
+    /// 解析当前教务入口。自动模式会探测直连，失败时改用 WebVPN。
+    private func resolveWebEntryIfNeeded(force: Bool = false) async {
+        if !force && webEntryResolved { return }
+        if webEntryResolving {
+            while webEntryResolving {
+                try? await Task.sleep(nanoseconds: 100_000_000)
+                if Task.isCancelled { return }
+            }
+            return
+        }
+        webEntryResolving = true
+        webEntryBusy = true
+        defer {
+            webEntryResolving = false
+            webEntryBusy = false
+        }
+        switch webEntryMode {
+        case .direct:
+            WebSession.useDirect()
+            resolvedWebEntry = .direct
+        case .webvpn:
+            WebSession.useWebVPN()
+            resolvedWebEntry = .webvpn
+        case .auto:
+            if await WebSession.probeDirect() {
+                WebSession.useDirect()
+                resolvedWebEntry = .direct
+            } else {
+                WebSession.useWebVPN()
+                resolvedWebEntry = .webvpn
+            }
+        }
+        webEntryResolved = true
+    }
+
+    /// 设置页切换教务入口。
+    func setWebEntry(_ mode: WebEntryMode) async {
+        guard webEntryMode != mode else { return }
+        while isAuthenticating || webEntryBusy {
+            try? await Task.sleep(nanoseconds: 150_000_000)
+            if Task.isCancelled { return }
+        }
+        webEntryMode = mode
+        defaults.set(mode.rawValue, forKey: SettingsKey.webEntry)
+        webEntryResolved = false
+        resolvedWebEntry = nil
+        loggedIn = nil
+        sessionExpired = false
+        loginMessage = ""
+        await resolveWebEntryIfNeeded(force: true)
+        if disclaimerAgreed {
+            await recheckLogin()
+        }
     }
 
     // MARK: 启动与登录
@@ -173,7 +268,14 @@ final class AppModel: ObservableObject {
         isAuthenticating = true
         defer { isAuthenticating = false }
 
+        await resolveWebEntryIfNeeded()
+
         guard let check = await session.checkLogin() else {
+            if WebSession.isWebVPN {
+                loggedIn = false
+                loginMessage = "无法连接 WebVPN/教务系统，请检查网络后重试"
+                return false
+            }
             // 无法判定登录态（网络或页面异常）时交由页面脚本兜底识别。
             return true
         }
@@ -186,6 +288,12 @@ final class AppModel: ObservableObject {
             sessionExpired = false
             return true
         }
+        if WebSession.isWebVPN {
+            loggedIn = false
+            sessionExpired = false
+            loginMessage = webVPNLoginMessage
+            return false
+        }
         if autoLoginEnabled, let saved = savedAccountForLogin() {
             return await performAutoLogin(saved)
         }
@@ -195,6 +303,13 @@ final class AppModel: ObservableObject {
     }
 
     private func performAutoLogin(_ account: SavedAccount) async -> Bool {
+        await resolveWebEntryIfNeeded()
+        if WebSession.isWebVPN {
+            loggedIn = false
+            sessionExpired = false
+            loginMessage = webVPNLoginMessage
+            return false
+        }
         loginBusy = true
         defer { loginBusy = false }
         switch await session.autoLogin(account: account.account, password: account.password) {
@@ -244,6 +359,7 @@ final class AppModel: ObservableObject {
         if isAuthenticating { return }
         isAuthenticating = true
         defer { isAuthenticating = false }
+        await resolveWebEntryIfNeeded()
         if let check = await session.checkLogin() {
             loggedIn = check.ok
             if check.ok {
@@ -255,7 +371,12 @@ final class AppModel: ObservableObject {
                 sessionExpired = false
                 autoRefreshDone.removeAll()
             } else {
-                loginMessage = "当前未登录"
+                if WebSession.isWebVPN {
+                    sessionExpired = false
+                    loginMessage = webVPNLoginMessage
+                } else {
+                    loginMessage = "当前未登录"
+                }
             }
         } else {
             loginMessage = "无法连接教务系统，请检查网络"

@@ -113,24 +113,35 @@ final class PageFetcher: NSObject, WKNavigationDelegate {
 
 // MARK: - 教务会话
 
+enum WebEntryMode: String, CaseIterable, Identifiable, Hashable {
+    case auto
+    case direct
+    case webvpn
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .auto: return "自动"
+        case .direct: return "直连"
+        case .webvpn: return "WebVPN"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .auto: return "优先直连，失败时切换到 WebVPN"
+        case .direct: return "jwxt.nefu.edu.cn"
+        case .webvpn: return "jwxt-443.webvpn.nefu.edu.cn（统一身份认证）"
+        }
+    }
+}
+
 @MainActor
 final class WebSession {
-    static let base = "https://jwxt.nefu.edu.cn"
-    static let homeURL = URL(string: base + "/jsxsd/framework/xsMainV.htmlx")!
-    static let examURL = URL(string: base + "/jsxsd/xsks/xsksap_query")!
-    static let gradeURL = URL(string: base + "/jsxsd/kscj/xsgccj_query")!
-    static let courseScoreURL = URL(string: base + "/jsxsd/kscj/cjcx_frm")!
-    static let trainingPlanURL = URL(string: base + "/jsxsd/pyfa/pyfa_query")!
-    static let planPreviewURL = URL(string: base + "/jsxsd/pyfa/pyfapdf_query")!
-    static let studentCardURL = URL(string: base + "/jsxsd/grxx/xsxx")!
-    static let studentCardPDFURL = URL(string: base + "/jsxsd/grxx/xsxx_printpdf.do")!
-    static let courseInfoURL = URL(string: base + "/jsxsd/xkgl/kkkcxxQuery")!
-    static let graduationQueryURL = URL(string: base + "/jsxsd/xxwcqk/byqkcx.do")!
-    static let academicProgressURL = URL(string: base + "/jsxsd/xxwcqk/xxwcqk_idxOntx.do")!
-    static let academicProgressFrameURL = URL(string: base + "/jsxsd/xxwcqk/xxwcqkOnkclb.do?isdb=0&xs0101id=")!
-    static let makeupQueryURL = URL(string: base + "/jsxsd/kscj/bkbm_query")!
-    static let classroomURL = URL(string: base + "/jsxsd/kbxx/jsjy_query")!
-    static let classroomQueryURL = URL(string: base + "/jsxsd/kbxx/jsjy_query2")!
+    static let directBase = "https://jwxt.nefu.edu.cn"
+    static let webVPNBase = "https://jwxt-443.webvpn.nefu.edu.cn"
+    static let webVPNEntryURL = URL(string: "https://webvpn.nefu.edu.cn/go?https://jwxt.nefu.edu.cn/jsxsd/sso.jsp")!
 
     static let homePath = "/jsxsd/framework/xsMainV.htmlx"
     static let trainingPlanPath = "/jsxsd/pyfa/pyfa_query"
@@ -138,8 +149,73 @@ final class WebSession {
     static let selectCenterPath = "/jsxsd/xsxk/xklc_list"
     static let classroomPath = "/jsxsd/kbxx/jsjy_query"
 
+    private static let directHomeURL = URL(string: directBase + homePath)!
+
+    /// 当前生效线路。切到 WebVPN 后，所有教务页面与接口都使用 WebVPN 代理域名。
+    static var base = directBase
+    static var isWebVPN: Bool { base == webVPNBase }
+
+    static func useDirect() { base = directBase }
+    static func useWebVPN() { base = webVPNBase }
+
+    static var homeURL: URL { URL(string: base + homePath) ?? directHomeURL }
+    static var loginEntryURL: URL { isWebVPN ? webVPNEntryURL : homeURL }
+    static var examURL: URL { url(path: "/jsxsd/xsks/xsksap_query") }
+    static var gradeURL: URL { url(path: "/jsxsd/kscj/xsgccj_query") }
+    static var courseScoreURL: URL { url(path: "/jsxsd/kscj/cjcx_frm") }
+    static var trainingPlanURL: URL { url(path: "/jsxsd/pyfa/pyfa_query") }
+    static var planPreviewURL: URL { url(path: "/jsxsd/pyfa/pyfapdf_query") }
+    static var studentCardURL: URL { url(path: "/jsxsd/grxx/xsxx") }
+    static var studentCardPDFURL: URL { url(path: "/jsxsd/grxx/xsxx_printpdf.do") }
+    static var courseInfoURL: URL { url(path: "/jsxsd/xkgl/kkkcxxQuery") }
+    static var graduationQueryURL: URL { url(path: "/jsxsd/xxwcqk/byqkcx.do") }
+    static var academicProgressURL: URL { url(path: "/jsxsd/xxwcqk/xxwcqk_idxOntx.do") }
+    static var academicProgressFrameURL: URL { url(path: "/jsxsd/xxwcqk/xxwcqkOnkclb.do?isdb=0&xs0101id=") }
+    static var makeupQueryURL: URL { url(path: "/jsxsd/kscj/bkbm_query") }
+    static var classroomURL: URL { url(path: "/jsxsd/kbxx/jsjy_query") }
+    static var classroomQueryURL: URL { url(path: "/jsxsd/kbxx/jsjy_query2") }
+
     static func url(path: String) -> URL {
-        URL(string: base + path) ?? homeURL
+        URL(string: base + path) ?? directHomeURL
+    }
+
+    /// 把页面里解析出的链接归一到当前线路：直连绝对链接在 WebVPN 下改写到 WebVPN 域名。
+    static func resolve(urlString raw: String) -> URL? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        if let url = URL(string: trimmed),
+           let scheme = url.scheme?.lowercased(),
+           scheme == "http" || scheme == "https" {
+            if isWebVPN, let host = url.host, host == "jwxt.nefu.edu.cn" {
+                let path = url.path.isEmpty ? "/" : url.path
+                let query = url.query.map { "?" + $0 } ?? ""
+                return URL(string: base + path + query)
+            }
+            return url
+        }
+        return url(path: trimmed.hasPrefix("/") ? trimmed : "/" + trimmed)
+    }
+
+    /// 仅探测直连 HTTPS 是否可达；使用临时 URLSession，不携带登录凭据或 Cookie。
+    static func probeDirect(timeout: TimeInterval = 6) async -> Bool {
+        var request = URLRequest(url: directHomeURL)
+        request.httpMethod = "GET"
+        request.timeoutInterval = timeout
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue(desktopUserAgent, forHTTPHeaderField: "User-Agent")
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = timeout
+        config.timeoutIntervalForResource = timeout + 2
+        config.requestCachePolicy = .reloadIgnoringLocalCacheData
+        let probe = URLSession(configuration: config)
+        defer { probe.invalidateAndCancel() }
+        do {
+            let (_, response) = try await probe.data(for: request)
+            guard let http = response as? HTTPURLResponse else { return false }
+            return http.statusCode < 500
+        } catch {
+            return false
+        }
     }
 
     static func timetableURL(term: String?, campus: String?) -> URL {

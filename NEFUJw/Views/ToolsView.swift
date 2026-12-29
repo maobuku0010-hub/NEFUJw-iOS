@@ -24,10 +24,16 @@ struct ToolsView: View {
                     }
 
                     Button {
-                        openURL(WebSession.homeURL)
+                        openURL(WebSession.loginEntryURL)
                     } label: {
                         HStack(spacing: 8) {
-                            ToolRow(icon: "house", title: "网页版教务系统", subtitle: "在系统默认浏览器中打开完整教务系统")
+                            ToolRow(
+                                icon: "house",
+                                title: "网页版教务系统",
+                                subtitle: model.isWebVPNActive
+                                    ? "在系统默认浏览器中打开 WebVPN 教务入口"
+                                    : "在系统默认浏览器中打开完整教务系统"
+                            )
                             Spacer(minLength: 0)
                             Image(systemName: "arrow.up.right.square")
                                 .font(.system(size: 14, weight: .semibold))
@@ -120,12 +126,22 @@ struct WebToolView: View {
 
     let title: String
     let path: String
+    let urlOverride: URL?
     let autoLandscape: Bool
+    let onFinish: (() -> Void)?
 
-    init(title: String, path: String, autoLandscape: Bool = false) {
+    init(
+        title: String,
+        path: String,
+        urlOverride: URL? = nil,
+        autoLandscape: Bool = false,
+        onFinish: (() -> Void)? = nil
+    ) {
         self.title = title
         self.path = path
+        self.urlOverride = urlOverride
         self.autoLandscape = autoLandscape
+        self.onFinish = onFinish
     }
 
     private var isSelectCenter: Bool {
@@ -135,7 +151,7 @@ struct WebToolView: View {
     var body: some View {
         WebViewContainer(
             controller: controller,
-            url: WebSession.url(path: path),
+            url: urlOverride ?? WebSession.url(path: path),
             fitLayout: autoLandscape
         )
             .navigationTitle(title)
@@ -223,6 +239,7 @@ struct WebToolView: View {
                 if autoLandscape {
                     AppOrientation.restore()
                 }
+                onFinish?()
             }
             .onChange(of: model.grabberEnabled) { enabled in
                 if !enabled, activeSheet?.id == "grabber" {

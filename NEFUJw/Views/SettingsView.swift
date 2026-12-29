@@ -14,6 +14,7 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                webEntrySection
                 accountSection
                 timetableSection
                 grabberSection
@@ -35,6 +36,48 @@ struct SettingsView: View {
     }
 
     // MARK: 账号与登录
+
+    private var webEntrySection: some View {
+        Section {
+            Picker(
+                "教务入口",
+                selection: Binding(
+                    get: { model.webEntryMode },
+                    set: { mode in
+                        Task { @MainActor in await model.setWebEntry(mode) }
+                    }
+                )
+            ) {
+                ForEach(WebEntryMode.allCases) { mode in
+                    Text(mode.title).tag(mode)
+                }
+            }
+            .pickerStyle(.segmented)
+            .disabled(model.webEntryBusy || model.loginBusy)
+
+            HStack {
+                Text("当前线路")
+                Spacer()
+                if model.webEntryBusy {
+                    ProgressView()
+                        .controlSize(.small)
+                } else {
+                    Text(model.activeWebEntryTitle)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            if model.isWebVPNActive {
+                Text("WebVPN 需要统一身份认证（学号/密码 + 图形验证码）。请点下方“应用内登录”完成登录，返回后点“检测登录状态”；登录页勾选“7天免登录”可减少重复验证。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        } header: {
+            Text("教务入口")
+        } footer: {
+            Text("自动：优先直连 jwxt.nefu.edu.cn，连接失败时切换到 WebVPN。直连不稳定时可直接选 WebVPN。")
+        }
+    }
 
     private var statusText: String {
         if model.loggedIn == true { return "已登录" }
@@ -101,9 +144,14 @@ struct SettingsView: View {
             .disabled(model.loginBusy)
 
             NavigationLink {
-                WebToolView(title: "应用内登录", path: WebSession.homePath)
+                WebToolView(title: "应用内登录", path: WebSession.homePath, urlOverride: WebSession.loginEntryURL, onFinish: {
+                    Task { @MainActor in await model.recheckLogin() }
+                })
             } label: {
-                Label("应用内登录（同步教务会话）", systemImage: "person.crop.circle")
+                Label(
+                    model.isWebVPNActive ? "应用内登录（WebVPN 统一身份认证）" : "应用内登录（同步教务会话）",
+                    systemImage: "person.crop.circle"
+                )
             }
 
             if !model.loginMessage.isEmpty {
@@ -161,7 +209,9 @@ struct SettingsView: View {
         } header: {
             Text("账号与登录")
         } footer: {
-            Text("保存账号后可在启动时静默登录；密码只存本机 Keychain（ThisDeviceOnly），不会上传任何服务器。自动登录失败时，可打开“应用内登录”完成登录，再回到这里点“检测登录状态”。")
+            Text(model.isWebVPNActive
+                ? "当前为 WebVPN 线路：账号密码只存本机 Keychain（ThisDeviceOnly），不会上传任何服务器。统一身份认证需要图形验证码，无法自动登录；请在下方“应用内登录”完成登录后，返回点“检测登录状态”。"
+                : "保存账号后可在启动时静默登录；密码只存本机 Keychain（ThisDeviceOnly），不会上传任何服务器。自动登录失败时，可打开“应用内登录”完成登录，再回到这里点“检测登录状态”。")
         }
     }
 
@@ -309,7 +359,7 @@ struct SettingsView: View {
             Link("开源许可证（MIT）", destination: AppUpdateConfig.licenseURL)
             Link("安卓版参考项目（kkkank/NEFUJwApp）", destination: AppUpdateConfig.androidURL)
             Link("安卓版项目官网", destination: AppUpdateConfig.androidWebsiteURL)
-            Link("教务系统（jwxt.nefu.edu.cn）", destination: URL(string: "https://jwxt.nefu.edu.cn")!)
+            Link("教务系统（当前线路：\(model.activeWebEntryTitle)）", destination: WebSession.homeURL)
             Text("本应用通过 WebView 加载教务系统页面并解析 DOM 展示数据，数据来自页面本身；账号信息与教务数据不会上传到第三方服务器。检查更新时仅访问 GitHub API 获取公开版本信息，不上传任何个人或教务数据。本项目为第三方个人开发的开源学习交流作品，与学校及教务系统官方无关，仅供学习交流。")
                 .font(.caption)
                 .foregroundStyle(.secondary)

@@ -7,9 +7,7 @@ extension AppModel {
     func loadTimetable(term: String? = nil, campus: String? = nil) async {
         guard !timetableLoading else { return }
         guard await prepareRequest() else {
-            if timetable == nil {
-                timetableError = loginMessage.isEmpty ? "请先登录教务系统" : loginMessage
-            }
+            timetableError = loginMessage.isEmpty ? "请先登录教务系统" : loginMessage
             return
         }
         guard !timetableLoading else { return }
@@ -175,11 +173,7 @@ extension AppModel {
         timetableExporting = true
         defer { timetableExporting = false }
         let url: URL
-        if raw.hasPrefix("http") {
-            url = URL(string: raw) ?? WebSession.homeURL
-        } else {
-            url = WebSession.url(path: raw)
-        }
+        url = WebSession.resolve(urlString: raw) ?? WebSession.homeURL
         guard let data = await session.download(url: url) else {
             timetableError = "课表导出失败，请检查网络或重新登录"
             return nil
