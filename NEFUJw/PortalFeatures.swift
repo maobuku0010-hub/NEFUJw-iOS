@@ -118,8 +118,8 @@ enum PortalCatalog {
         }.map(\.title)
     }
 
-    /// 原生“各类课表查询”中仍由系统浏览器承载的子查询说明。
-    static let legacyTimeBrowserNote = "“各类课表查询”中的“按时间”子查询仍使用系统浏览器打开。"
+    /// 原生“各类课表查询”中按时间查询的高级筛选说明。
+    static let legacyTimeBrowserNote = "“各类课表查询”的按时间查询已支持原生（学期、周次、星期、节次、课程名称）；院系、专业、教室等高级筛选仍可通过旧版网页版完成。"
 }
 
 @MainActor

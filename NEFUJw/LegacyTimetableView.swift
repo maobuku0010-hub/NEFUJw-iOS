@@ -3,7 +3,6 @@ import SwiftUI
 @MainActor
 struct LegacyTimetableView: View {
     @EnvironmentObject private var app: AppModel
-    @Environment(\.openURL) private var openURL
     @StateObject private var model = LegacyTimetableViewModel()
 
     var body: some View {
@@ -52,33 +51,50 @@ struct LegacyTimetableView: View {
                 Text("旧版教务课表查询")
                     .font(.headline)
             }
-            Text("支持按行政班级、教师、教室、课程、学生、专业查询课表，结果按星期和节次整理。")
+            Text("支持按行政班级、教师、教室、课程、学生、专业以及按时间查询课表，结果按星期和节次整理。")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             Divider()
 
-            Button {
-                openURL(WebSession.url(path: "/jsxsd/view/kbxx/kbcx/llsykb_frm.jsp"))
-            } label: {
+            if model.modeOptions.isEmpty {
                 HStack(spacing: 8) {
                     Image(systemName: "clock")
+                        .foregroundStyle(.secondary)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("按时间查询")
                             .font(.subheadline.weight(.medium))
-                        Text("仍使用教务旧版页面，将在系统浏览器中打开")
+                        Text(model.metaLoading ? "正在加载可选条件…" : "加载条件后可用")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                     Spacer(minLength: 4)
-                    Image(systemName: "arrow.up.right.square")
-                        .foregroundStyle(.secondary)
                 }
-                .contentShape(Rectangle())
+                .opacity(0.7)
+            } else {
+                NavigationLink {
+                    LegacyTimeQueryView(modeOptions: model.modeOptions)
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "clock")
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("按时间查询")
+                                .font(.subheadline.weight(.medium))
+                            Text("原生按星期/节次查询，高级筛选可在页面内打开旧版网页版")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 4)
+                        Image(systemName: "chevron.right")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("按时间查询课表")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("按时间查询，使用系统浏览器打开")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .cardBackground()
@@ -420,7 +436,7 @@ struct LegacyTimetableView: View {
 }
 
 @MainActor
-private struct LegacyTimetableCourseCard: View {
+struct LegacyTimetableCourseCard: View {
     let row: LegacyTimetableRow
 
     var body: some View {

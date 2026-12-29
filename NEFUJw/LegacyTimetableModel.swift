@@ -137,7 +137,7 @@ struct LegacyTimetableRow: Identifiable {
             result += "周"
         }
         let parity = value("SJBZ")
-        if !parity.isEmpty && parity != "全部" {
+        if !parity.isEmpty && parity != "全部" && parity != "全周" {
             result += result.isEmpty ? parity : "（\(parity)）"
         }
         return result
@@ -205,6 +205,43 @@ struct LegacyTimetableDaySection: Identifiable {
     let rows: [LegacyTimetableRow]
 }
 
+enum LegacyTimetableGrouping {
+    static func sections(from rows: [LegacyTimetableRow]) -> [LegacyTimetableDaySection] {
+        guard !rows.isEmpty else { return [] }
+        let known = rows.filter { $0.weekday != nil }.sorted(by: rowOrder)
+        let unknown = rows.filter { $0.weekday == nil }.sorted(by: rowOrder)
+        var sections: [LegacyTimetableDaySection] = []
+        for day in 1...7 {
+            let dayRows = known.filter { $0.weekday == day }
+            if !dayRows.isEmpty {
+                sections.append(
+                    LegacyTimetableDaySection(
+                        id: "day-\(day)",
+                        title: LegacyTimetableRow.weekdayName(day),
+                        rows: dayRows
+                    )
+                )
+            }
+        }
+        if !unknown.isEmpty {
+            sections.append(
+                LegacyTimetableDaySection(id: "day-unknown", title: "时间待定", rows: unknown)
+            )
+        }
+        return sections
+    }
+
+    private static func rowOrder(_ lhs: LegacyTimetableRow, _ rhs: LegacyTimetableRow) -> Bool {
+        if lhs.sortWeekday != rhs.sortWeekday { return lhs.sortWeekday < rhs.sortWeekday }
+        if lhs.sortStart != rhs.sortStart { return lhs.sortStart < rhs.sortStart }
+        if lhs.sortEnd != rhs.sortEnd { return lhs.sortEnd < rhs.sortEnd }
+        if lhs.courseName != rhs.courseName {
+            return lhs.courseName.localizedCompare(rhs.courseName) == .orderedAscending
+        }
+        return lhs.id < rhs.id
+    }
+}
+
 @MainActor
 final class LegacyTimetableViewModel: ObservableObject {
     @Published var kind: LegacyTimetableKind = .className
@@ -250,28 +287,7 @@ final class LegacyTimetableViewModel: ObservableObject {
     }
 
     var daySections: [LegacyTimetableDaySection] {
-        guard !rows.isEmpty else { return [] }
-        let known = rows.filter { $0.weekday != nil }.sorted(by: Self.rowOrder)
-        let unknown = rows.filter { $0.weekday == nil }.sorted(by: Self.rowOrder)
-        var sections: [LegacyTimetableDaySection] = []
-        for day in 1...7 {
-            let dayRows = known.filter { $0.weekday == day }
-            if !dayRows.isEmpty {
-                sections.append(
-                    LegacyTimetableDaySection(
-                        id: "day-\(day)",
-                        title: LegacyTimetableRow.weekdayName(day),
-                        rows: dayRows
-                    )
-                )
-            }
-        }
-        if !unknown.isEmpty {
-            sections.append(
-                LegacyTimetableDaySection(id: "day-unknown", title: "时间待定", rows: unknown)
-            )
-        }
-        return sections
+        LegacyTimetableGrouping.sections(from: rows)
     }
 
     func loadMetadata(app: AppModel) async {
@@ -628,13 +644,4 @@ final class LegacyTimetableViewModel: ObservableObject {
         }
     }
 
-    private static func rowOrder(_ lhs: LegacyTimetableRow, _ rhs: LegacyTimetableRow) -> Bool {
-        if lhs.sortWeekday != rhs.sortWeekday { return lhs.sortWeekday < rhs.sortWeekday }
-        if lhs.sortStart != rhs.sortStart { return lhs.sortStart < rhs.sortStart }
-        if lhs.sortEnd != rhs.sortEnd { return lhs.sortEnd < rhs.sortEnd }
-        if lhs.courseName != rhs.courseName {
-            return lhs.courseName.localizedCompare(rhs.courseName) == .orderedAscending
-        }
-        return lhs.id < rhs.id
-    }
 }

@@ -1248,6 +1248,195 @@ enum Scripts {
         """
     }
 
+    // MARK: - 按时间课表查询（旧版）
+
+    /// 读取按时间查询表单中的学期与时间模式选项。
+    static let legacyTimeMeta = #"""
+    (function(){
+      try{
+        function opts(id){
+          var e=document.getElementById(id);
+          if(!e) return [];
+          var out=[];
+          for(var i=0;i<e.options.length;i++){
+            var o=e.options[i];
+            var v=o.value||'';
+            if(v==='') continue;
+            out.push({value:v,label:(o.text||'').replace(/\s+/g,' ').trim()});
+          }
+          return out;
+        }
+        var t=document.getElementById('xnxqh');
+        var m=document.getElementById('kbjcmsid');
+        return JSON.stringify({
+          login:!!(document.getElementById('userAccount')&&document.getElementById('userPassword')),
+          hasForm:!!document.getElementById('Form1'),
+          terms:opts('xnxqh'),
+          modes:opts('kbjcmsid'),
+          selectedTerm:t?t.value:'',
+          selectedMode:m?m.value:''
+        });
+      }catch(e){
+        return JSON.stringify({login:false,hasForm:false,error:String(e)});
+      }
+    })()
+    """#
+
+    /// 等待按时间查询结果 iframe 就绪。
+    static let legacyTimeReady = #"""
+    (function(){
+      try{
+        if(!window.__legacyTimeSubmitted) return 'false';
+        var f=document.getElementById('fcenter');
+        if(!f) return 'false';
+        var w=f.contentWindow,d=f.contentDocument;
+        if(!d) return 'false';
+        if(d.getElementById('userAccount')&&d.getElementById('userPassword')) return 'true';
+        if(w&&w.qz_option&&w.qz_option.data) return 'true';
+        return 'false';
+      }catch(e){ return 'false'; }
+    })()
+    """#
+
+    /// 从按时间查询结果页提取课程行，并统一成列表字段，便于原生卡片复用。
+    static let legacyTimeExtract = #"""
+    (function(){
+      try{
+        if(document.getElementById('userAccount')&&document.getElementById('userPassword')) return JSON.stringify({login:true});
+        if(window.__legacyTimeError) return JSON.stringify({error:String(window.__legacyTimeError)});
+        var f=document.getElementById('fcenter');
+        if(!f) return JSON.stringify({error:'noresult'});
+        var w=f.contentWindow,d=f.contentDocument;
+        if(!d) return JSON.stringify({error:'noresult'});
+        if(d.getElementById('userAccount')&&d.getElementById('userPassword')) return JSON.stringify({login:true});
+        var opt=null;
+        try{ opt=w.qz_option; }catch(e){}
+        if(!opt||!Array.isArray(opt.data)) return JSON.stringify({error:'noresult'});
+        function cleanTeachers(html){
+          var wrap=document.createElement('div');
+          wrap.innerHTML=html||'';
+          var links=wrap.querySelectorAll('a');
+          if(links.length){
+            var names=[];
+            for(var i=0;i<links.length;i++){
+              var t=(links[i].textContent||'').replace(/\s+/g,' ').trim();
+              if(t) names.push(t);
+            }
+            if(names.length) return names.join('、');
+          }
+          return (wrap.textContent||'').replace(/\s+/g,' ').trim();
+        }
+        var raw=opt.data, rows=[];
+        for(var i=0;i<raw.length;i++){
+          var r=raw[i]||{};
+          rows.push({
+            ind:String(r.ind!==undefined?r.ind:(r.C_Select||'')),
+            kcmc:String(r.Kcmc||r.kcmc||''),
+            ktmc:String(r.bjmc||r.ktmc||''),
+            jg0101mc:cleanTeachers(r.Jsxm||r.jg0101mc||''),
+            Jsdw:String(r.Jsdw||''),
+            KCSJ:String(r.KCSJ||''),
+            jx0601mc:String(r.jsmc||r.jx0601mc||''),
+            KKZC:String(r.KKZC||''),
+            SJBZ:String(r.SJBZMC||r.SJBZ||''),
+            fzmc:String(r.fzm||r.fzmc||''),
+            kcsx:String(r.kcsx||''),
+            kcxz:String(r.Kcxz||r.kcxz||''),
+            jx0404id:String(r.jx0404id||''),
+            kch:String(r.kch||''),
+            xkrs:String(r.xkrs||''),
+            PKRS:String(r.PKRS||'')
+          });
+        }
+        var total=rows.length;
+        var t=d.getElementById('dataTotal');
+        if(t){ var n=parseInt(t.value||'0',10); if(!isNaN(n)) total=n; }
+        return JSON.stringify({rows:rows,total:total});
+      }catch(e){
+        return JSON.stringify({error:'noresult'});
+      }
+    })()
+    """#
+
+    /// 在按时间查询页面填入条件、清空旧结果并提交到 fcenter。
+    static func legacyTimeSetup(
+        term: String,
+        mode: String,
+        startWeek: String,
+        endWeek: String,
+        weekdayStart: String,
+        weekdayEnd: String,
+        periodStart: String,
+        periodEnd: String,
+        courseName: String
+    ) -> String {
+        """
+        (function(){
+          var term=\(jsonString(term)), mode=\(jsonString(mode));
+          var startWeek=\(jsonString(startWeek)), endWeek=\(jsonString(endWeek));
+          var weekdayStart=\(jsonString(weekdayStart)), weekdayEnd=\(jsonString(weekdayEnd));
+          var periodStart=\(jsonString(periodStart)), periodEnd=\(jsonString(periodEnd));
+          var courseName=\(jsonString(courseName));
+          function setAll(sel,val){
+            var els=[];
+            try{ els=Array.prototype.slice.call(document.querySelectorAll(sel)); }catch(e){}
+            for(var i=0;i<els.length;i++){
+              var el=els[i];
+              if(el.tagName==='SELECT'){
+                var ok=false;
+                for(var j=0;j<el.options.length;j++){ if(el.options[j].value===val){ ok=true; break; } }
+                if(!ok){ var o=document.createElement('option'); o.value=val; o.text=val; el.add(o,0); }
+                el.value=val;
+              }else{
+                el.value=val;
+              }
+            }
+          }
+          window.__legacyTimeError='';
+          var form=document.getElementById('Form1');
+          if(!form){
+            window.__legacyTimeError=(document.getElementById('userAccount')&&document.getElementById('userPassword'))?'login':'noform';
+            return window.__legacyTimeError;
+          }
+          setAll('#xnxqh, [name="xnxqh"]', term);
+          setAll('#kbjcmsid, [name="kbjcmsid"]', mode);
+          setAll('#zc, [name="zc"]', startWeek);
+          setAll('#jszc, [name="jszc"]', endWeek);
+          setAll('#xq, [name="xq"]', weekdayStart);
+          setAll('#jsxq, [name="jsxq"]', weekdayEnd);
+          setAll('#jc, [name="jc"]', periodStart);
+          setAll('#jc2, [name="jc2"]', periodEnd);
+          setAll('#kcmc, [name="kcmc"]', courseName);
+          function ensureInput(name,value){
+            var el=document.getElementsByName(name)[0];
+            if(!el){ el=document.createElement('input'); el.type='hidden'; el.name=name; form.appendChild(el); }
+            el.value=value;
+          }
+          ensureInput('pageSize','1000');
+          ensureInput('PageNum','1');
+          form.target='fcenter';
+          form.action='/tkglAction.do?method=tzkb';
+          window.__legacyTimeSubmitted=false;
+          var fr=document.getElementById('fcenter');
+          var submitted=false;
+          function submitNow(){
+            if(submitted) return;
+            submitted=true;
+            window.__legacyTimeSubmitted=true;
+            form.submit();
+          }
+          if(fr){
+            fr.onload=function(){ submitNow(); };
+            fr.src='about:blank';
+            setTimeout(submitNow,400);
+          }else{
+            submitNow();
+          }
+          return 'submitted';
+        })()
+        """
+    }
+
     // MARK: - 构造工具
 
     /// 生成 layui 表单查询脚本：表单就绪后填入筛选值，并点击页面自带查询按钮。
