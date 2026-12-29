@@ -1329,13 +1329,18 @@ enum Scripts {
         var raw=opt.data, rows=[];
         for(var i=0;i<raw.length;i++){
           var r=raw[i]||{};
+          var kcsj=String(r.KCSJ||'');
+          var xq=String(r.xq||'').trim();
+          if(kcsj.length>=5 && xq.length===1 && /^[1-7]$/.test(xq)){
+            kcsj=xq+kcsj.substring(1);
+          }
           rows.push({
             ind:String(r.ind!==undefined?r.ind:(r.C_Select||'')),
             kcmc:String(r.Kcmc||r.kcmc||''),
             ktmc:String(r.bjmc||r.ktmc||''),
             jg0101mc:cleanTeachers(r.Jsxm||r.jg0101mc||''),
             Jsdw:String(r.Jsdw||''),
-            KCSJ:String(r.KCSJ||''),
+            KCSJ:kcsj,
             jx0601mc:String(r.jsmc||r.jx0601mc||''),
             KKZC:String(r.KKZC||''),
             SJBZ:String(r.SJBZMC||r.SJBZ||''),

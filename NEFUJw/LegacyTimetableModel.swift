@@ -77,6 +77,7 @@ struct LegacyTimetableRow: Identifiable {
     let id: String
     let fields: [String: String]
     let weekday: Int?
+    let periods: [Int]
     let startPeriod: Int?
     let endPeriod: Int?
 
@@ -89,28 +90,34 @@ struct LegacyTimetableRow: Identifiable {
 
         let code = (parsed["KCSJ"] ?? "").trimmed
         var day: Int?
-        var start: Int?
-        var end: Int?
-        if code.count == 5, code.allSatisfy({ $0.isNumber }) {
+        var parsedPeriods: [Int] = []
+        if code.count >= 5, code.count % 2 == 1, code.allSatisfy({ $0.isNumber }) {
             let chars = Array(code)
             let parsedDay = Int(String(chars[0]))
-            let parsedStart = Int(String(chars[1...2]))
-            let parsedEnd = Int(String(chars[3...4]))
-            if let parsedDay = parsedDay,
-               let parsedStart = parsedStart,
-               let parsedEnd = parsedEnd,
-               (1...7).contains(parsedDay),
-               parsedStart >= 1,
-               parsedEnd >= parsedStart,
-               parsedEnd <= 20 {
-                day = parsedDay
-                start = parsedStart
-                end = parsedEnd
+            if let parsedDay = parsedDay, (1...7).contains(parsedDay) {
+                var index = 1
+                var tokens: [Int] = []
+                var valid = true
+                while index + 1 < chars.count {
+                    guard let token = Int(String(chars[index...index + 1])),
+                          token >= 1,
+                          token <= 20 else {
+                        valid = false
+                        break
+                    }
+                    tokens.append(token)
+                    index += 2
+                }
+                if valid, !tokens.isEmpty {
+                    day = parsedDay
+                    parsedPeriods = tokens
+                }
             }
         }
         self.weekday = day
-        self.startPeriod = start
-        self.endPeriod = end
+        self.periods = parsedPeriods
+        self.startPeriod = parsedPeriods.first
+        self.endPeriod = parsedPeriods.last
 
         let indexValue = parsed["ind"] ?? "\(index)"
         let offering = parsed["jx0404id"] ?? ""
@@ -124,8 +131,18 @@ struct LegacyTimetableRow: Identifiable {
     var courseName: String { value("kcmc") }
 
     var timeLabel: String {
-        if let weekday = weekday, let startPeriod = startPeriod, let endPeriod = endPeriod {
-            return "\(Self.weekdayName(weekday)) 第\(startPeriod)-\(endPeriod)节"
+        if let weekday = weekday, !periods.isEmpty {
+            let day = Self.weekdayName(weekday)
+            if periods.count == 1, let only = periods.first {
+                return "\(day) 第\(only)节"
+            }
+            let consecutive = zip(periods, periods.dropFirst()).allSatisfy { pair in
+                pair.1 == pair.0 + 1
+            }
+            if consecutive, let first = periods.first, let last = periods.last {
+                return "\(day) 第\(first)-\(last)节"
+            }
+            return "\(day) 第" + periods.map(String.init).joined(separator: "、") + "节"
         }
         let raw = value("KCSJ")
         return raw.isEmpty ? "" : raw
