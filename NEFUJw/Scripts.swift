@@ -826,6 +826,24 @@ enum Scripts {
     })()
     """#
 
+    /// 提取教务页面所有下拉筛选项（id -> [{value,label}]）。
+    static let formSelectOptions = #"""
+    (function(){
+      var out={login:!!(document.getElementById('userAccount')&&document.getElementById('userPassword')),selects:{}};
+      var selects=document.querySelectorAll('select');
+      for(var i=0;i<selects.length;i++){
+        var s=selects[i];
+        if(!s.id) continue;
+        var arr=[];
+        for(var j=0;j<s.options.length;j++){
+          arr.push({value:s.options[j].value,label:(s.options[j].textContent||'').replace(/\s+/g,' ').trim()});
+        }
+        out.selects[s.id]=arr;
+      }
+      return JSON.stringify(out);
+    })()
+    """#
+
     /// 在登录页面内用 fetch 读取文本/JSON 接口，结果放在 window.__ft（同源 Cookie + AJAX 头）。
     static func fetchText(url: String) -> String {
         #"""

@@ -122,6 +122,9 @@ final class WebSession {
     static let courseScoreURL = URL(string: base + "/jsxsd/kscj/cjcx_frm")!
     static let trainingPlanURL = URL(string: base + "/jsxsd/pyfa/pyfa_query")!
     static let planPreviewURL = URL(string: base + "/jsxsd/pyfa/pyfapdf_query")!
+    static let studentCardURL = URL(string: base + "/jsxsd/grxx/xsxx")!
+    static let studentCardPDFURL = URL(string: base + "/jsxsd/grxx/xsxx_printpdf.do")!
+    static let courseInfoURL = URL(string: base + "/jsxsd/xkgl/kkkcxxQuery")!
 
     static let homePath = "/jsxsd/framework/xsMainV.htmlx"
     static let trainingPlanPath = "/jsxsd/pyfa/pyfa_query"
