@@ -288,10 +288,10 @@ final class WebSession {
     }
 
     /// 在当前登录状态下通过页面 fetch 下载文件（例如课表导出 xls）。
-    func download(url: URL, base: URL = WebSession.homeURL) async -> Data? {
+    func download(url: URL, base: URL? = nil) async -> Data? {
         let fetcher = PageFetcher()
         defer { fetcher.close() }
-        guard await fetcher.load(base, timeout: 30) else { return nil }
+        guard await fetcher.load(base ?? Self.homeURL, timeout: 30) else { return nil }
         _ = await fetcher.evaluate(Scripts.downloadFile(url: url.absoluteString))
         for _ in 0..<200 {
             try? await Task.sleep(nanoseconds: 300_000_000)
@@ -310,10 +310,10 @@ final class WebSession {
     }
 
     /// 在已登录页面内请求文本/JSON 接口（不打开接口地址，保留页面的 Cookie 与 Referer）。
-    func fetchText(url: URL, base: URL = WebSession.homeURL) async -> WebTextResponse? {
+    func fetchText(url: URL, base: URL? = nil) async -> WebTextResponse? {
         let fetcher = PageFetcher()
         defer { fetcher.close() }
-        guard await fetcher.load(base, timeout: 30) else { return nil }
+        guard await fetcher.load(base ?? Self.homeURL, timeout: 30) else { return nil }
         _ = await fetcher.evaluate(Scripts.fetchText(url: url.absoluteString))
         for _ in 0..<150 {
             try? await Task.sleep(nanoseconds: 200_000_000)
@@ -335,12 +335,12 @@ final class WebSession {
     /// 在已登录页面内用 POST 表单请求接口（教室使用情况矩阵等）。
     func postFormText(
         url: URL,
-        base: URL = WebSession.homeURL,
+        base: URL? = nil,
         form: [(String, String)]
     ) async -> WebTextResponse? {
         let fetcher = PageFetcher()
         defer { fetcher.close() }
-        guard await fetcher.load(base, timeout: 30) else { return nil }
+        guard await fetcher.load(base ?? Self.homeURL, timeout: 30) else { return nil }
         _ = await fetcher.evaluate(Scripts.fetchFormText(url: url.absoluteString, form: form))
         for _ in 0..<150 {
             try? await Task.sleep(nanoseconds: 200_000_000)
