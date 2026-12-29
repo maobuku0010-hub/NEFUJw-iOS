@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Linda教务 · 东北林业大学教务系统 iOS 学生端（开源）</title>
+<meta name="description" content="Linda教务：东北林业大学教务系统学生端 iOS 客户端。SwiftUI 原生开发，开源 MIT。课表、考试、成绩、教室占用、学业完成情况一站查看，账号密码仅存本机。">
+<meta name="keywords" content="东北林业大学,教务系统,iOS,SwiftUI,Linda教务,课表,成绩查询,开源,东林">
+<meta name="theme-color" content="#006838">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+
+<meta property="og:type" content="website">
+<meta property="og:title" content="Linda教务 · 东北林业大学教务系统 iOS 学生端">
+<meta property="og:description" content="课表、考试、成绩、教室占用、学业完成情况，一站查看。SwiftUI 原生，开源 MIT，账号密码仅存本机。">
+<meta property="og:image" content="icon.png">
+<meta name="twitter:card" content="summary">
+
+<style>
+:root{
+  --g-900:#05331e; --g-800:#074a2b; --g-700:#006838; --g-600:#0d7c48;
+  --g-500:#19a05c; --g-300:#7fd9a3; --g-100:#e6f6ec; --g-50:#f4faf6;
+  --ink:#0f2419; --ink-2:#3d5749; --ink-3:#6b8276;
+  --line:rgba(0,104,56,.14);
+  --card:#ffffff; --bg:#f7fbf8;
+  --radius:18px; --shadow:0 10px 30px -12px rgba(5,51,30,.18);
+  --maxw:1120px;
+}
+[data-theme="dark"]{
+  --ink:#eaf5ee; --ink-2:#b4cbbe; --ink-3:#87a394;
+  --line:rgba(127,217,163,.18);
+  --card:#10231a; --bg:#0a1711; --g-50:#0e2017; --g-100:#12301f;
+  --shadow:0 10px 30px -12px rgba(0,0,0,.6);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{
+  margin:0;background:var(--bg);color:var(--ink);overflow-x:hidden;
+  font:16px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Segoe UI",Roboto,sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+a{color:inherit}
+img{max-width:100%;display:block}
+.wrap{max-width:var(--maxw);margin:0 auto;padding:0 20px}
+section{padding:72px 0}
+h1,h2,h3{line-height:1.25;margin:0}
+h2{font-size:clamp(24px,3.2vw,34px);letter-spacing:-.01em}
+.eyebrow{
+  display:inline-block;font-size:13px;font-weight:600;color:var(--g-600);
+  background:var(--g-100);border:1px solid var(--line);padding:4px 12px;border-radius:999px;margin-bottom:14px;
+}
+[data-theme="dark"] .eyebrow{color:var(--g-300)}
+.sec-head{max-width:680px;margin-bottom:40px}
+.sec-head p{color:var(--ink-2);margin:12px 0 0}
+
+/* nav */
+header.nav{
+  position:sticky;top:0;z-index:50;backdrop-filter:saturate(180%) blur(14px);
+  background:color-mix(in srgb,var(--bg) 82%,transparent);border-bottom:1px solid var(--line);
+}
+.nav-in{display:flex;align-items:center;gap:14px;height:60px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;text-decoration:none}
+.brand img{width:32px;height:32px;border-radius:8px}
+.nav-links{display:flex;gap:22px;margin-left:auto;font-size:15px}
+.nav-links a{color:var(--ink-2);text-decoration:none}
+.nav-links a:hover{color:var(--g-600)}
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  padding:11px 20px;border-radius:12px;font-weight:600;font-size:15px;text-decoration:none;
+  border:1px solid transparent;cursor:pointer;transition:transform .15s, box-shadow .15s, background .15s;
+}
+.btn:active{transform:translateY(1px)}
+.btn-primary{background:linear-gradient(180deg,var(--g-500),var(--g-700));color:#fff;box-shadow:0 8px 20px -8px rgba(0,104,56,.7)}
+.btn-primary:hover{box-shadow:0 12px 26px -8px rgba(0,104,56,.8)}
+.btn-ghost{background:var(--card);border-color:var(--line);color:var(--ink)}
+.btn-ghost:hover{border-color:var(--g-500)}
+.btn-sm{padding:8px 14px;font-size:14px;border-radius:10px}
+.icon{width:18px;height:18px;flex:none}
+.theme-btn{background:none;border:1px solid var(--line);border-radius:10px;width:36px;height:36px;display:grid;place-items:center;color:var(--ink-2);cursor:pointer}
+@media(max-width:860px){.nav-links{display:none}}
+
+/* hero */
+.hero{padding:64px 0 56px;position:relative;overflow:hidden}
+.hero::before{
+  content:"";position:absolute;inset:-30% -10% auto -10%;height:520px;pointer-events:none;
+  background:radial-gradient(60% 60% at 50% 0%,rgba(25,160,92,.20),transparent 70%);
+}
+.hero-grid{display:grid;grid-template-columns:1.08fr .92fr;gap:48px;align-items:center;position:relative}
+.hero-grid>div{min-width:0}
+.hero h1{font-size:clamp(28px,4vw,44px);letter-spacing:-.02em}
+.hero h1 .hl{background:linear-gradient(90deg,var(--g-500),var(--g-700));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero .lead{color:var(--ink-2);font-size:17px;margin:18px 0 26px;max-width:560px}
+.cta{display:flex;flex-wrap:wrap;gap:12px}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px;font-size:13px;color:var(--ink-3)}
+.meta span{background:var(--card);border:1px solid var(--line);padding:4px 10px;border-radius:999px}
+.notice{
+  margin-top:22px;font-size:13px;color:var(--ink-2);background:var(--g-50);
+  border:1px solid var(--line);border-left:3px solid var(--g-500);border-radius:10px;padding:10px 14px;max-width:560px;
+}
+@media(max-width:920px){.hero-grid{grid-template-columns:1fr;gap:36px}}
+
+/* phone mock */
+.phone{
+  width:300px;max-width:100%;margin:0 auto;background:#0b1510;border-radius:44px;padding:11px;
+  box-shadow:0 30px 60px -25px rgba(5,51,30,.55),0 0 0 1px rgba(255,255,255,.06) inset;
+}
+.screen{background:var(--card);border-radius:34px;overflow:hidden;height:600px;display:flex;flex-direction:column}
+.statusbar{display:flex;justify-content:space-between;align-items:center;padding:12px 20px 6px;font-size:12px;font-weight:600;color:var(--ink-2)}
+.appbar{padding:6px 20px 12px}
+.appbar .t{font-size:22px;font-weight:700}
+.appbar .s{font-size:12px;color:var(--ink-3)}
+.tabs{display:flex;gap:6px;padding:0 16px 10px;overflow:hidden}
+.tab{font-size:12px;padding:5px 11px;border-radius:999px;background:var(--g-50);color:var(--ink-2);white-space:nowrap}
+.tab.on{background:var(--g-700);color:#fff}
+.tt{flex:1;display:grid;grid-template-columns:22px repeat(5,1fr);grid-template-rows:auto repeat(8,1fr);gap:4px;padding:0 12px 12px;font-size:10px;min-height:0}
+.tt .h{color:var(--ink-3);text-align:center;padding-bottom:2px}
+.tt .n{color:var(--ink-3);text-align:center;align-self:start}
+.cell{border-radius:8px;padding:4px;color:#fff;font-size:9.5px;line-height:1.25;overflow:hidden;display:flex;flex-direction:column;justify-content:center;text-align:center}
+.c1{background:#0d7c48}.c2{background:#2f7fd1}.c3{background:#c9802a}.c4{background:#8a5cd6}.c5{background:#c2453f}
+.empty{background:transparent}
+.tabbar{display:flex;justify-content:space-around;padding:9px 10px 14px;border-top:1px solid var(--line);font-size:10px;color:var(--ink-3)}
+.tabbar b{color:var(--g-600);font-weight:600}
+
+/* strip */
+.strip{border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--g-50);padding:22px 0}
+.strip-in{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.stat{display:flex;align-items:center;gap:12px;min-width:0}
+.stat>div{min-width:0}
+.stat .ic{width:38px;height:38px;border-radius:11px;background:var(--g-100);color:var(--g-600);display:grid;place-items:center;flex:none}
+.stat b{display:block;font-size:15px}
+.stat small{color:var(--ink-3);font-size:13px}
+@media(max-width:820px){.strip-in{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:520px){.strip-in{grid-template-columns:1fr}}
+
+/* cards */
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.grid-2{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}
+@media(max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:600px){.grid,.grid-2{grid-template-columns:1fr}}
+.card{min-width:0;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:22px;box-shadow:var(--shadow)}
+.card .ic{width:40px;height:40px;border-radius:12px;background:var(--g-100);color:var(--g-600);display:grid;place-items:center;margin-bottom:14px}
+.card h3{font-size:17px;margin-bottom:6px}
+.card p{color:var(--ink-2);margin:0;font-size:14.5px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.tags i{font-style:normal;font-size:12px;color:var(--ink-2);background:var(--g-50);border:1px solid var(--line);padding:3px 9px;border-radius:999px}
+
+/* shots */
+.shots{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;align-items:start}
+@media(max-width:900px){.shots{grid-template-columns:1fr}}
+.shots>figure{min-width:0}
+.shot figcaption{text-align:center;color:var(--ink-2);font-size:14px;margin-top:14px}
+.shot .phone{width:262px}
+.shot .screen{height:520px}
+.mini{flex:1;padding:0 14px 14px;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+.row{background:var(--g-50);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.row .k{font-size:11px;color:var(--ink-3)}
+.row .v{font-size:13.5px;font-weight:600}
+.next{background:linear-gradient(135deg,var(--g-600),var(--g-800));color:#fff;border-radius:14px;padding:14px}
+.next .k{font-size:11px;opacity:.8}
+.next .v{font-size:17px;font-weight:700;margin:2px 0 6px}
+.next .d{font-size:12px;opacity:.9}
+.countdown{display:flex;gap:6px;margin-top:10px}
+.countdown b{background:rgba(255,255,255,.18);border-radius:8px;padding:4px 8px;font-size:13px}
+.bar{height:6px;border-radius:99px;background:var(--g-100);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--g-500)}
+.shot-note{text-align:center;color:var(--ink-3);font-size:13px;margin-top:22px}
+
+/* steps */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;counter-reset:s}
+@media(max-width:860px){.steps{grid-template-columns:1fr}}
+.step{min-width:0;position:relative;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:24px 22px 22px;box-shadow:var(--shadow)}
+.step::before{
+  counter-increment:s;content:counter(s);position:absolute;top:-12px;left:22px;
+  width:28px;height:28px;border-radius:9px;background:var(--g-700);color:#fff;font-weight:700;font-size:14px;display:grid;place-items:center;
+}
+.step h3{font-size:17px;margin:6px 0 8px}
+.step p{color:var(--ink-2);font-size:14.5px;margin:0}
+.step code{background:var(--g-50);border:1px solid var(--line);padding:1px 6px;border-radius:6px;font-size:13px}
+
+/* privacy */
+.privacy{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:34px;box-shadow:var(--shadow)}
+.privacy .grid-2>div{min-width:0}
+.privacy ul{margin:14px 0 0;padding-left:20px;color:var(--ink-2)}
+.privacy li{margin:6px 0}
+
+/* faq */
+details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:0 18px;margin-bottom:10px}
+summary{cursor:pointer;padding:16px 0;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:12px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";color:var(--g-600);font-weight:700}
+details[open] summary::after{content:"–"}
+details p{margin:0 0 16px;color:var(--ink-2);font-size:14.5px}
+
+/* cta */
+.cta-box{
+  background:linear-gradient(135deg,var(--g-700),var(--g-900));color:#fff;border-radius:26px;
+  padding:48px 32px;text-align:center;position:relative;overflow:hidden;
+}
+.cta-box h2{color:#fff}
+.cta-box p{color:rgba(255,255,255,.82);margin:12px auto 26px;max-width:520px}
+.cta-box .btn-ghost{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.25);color:#fff}
+.cta-box .btn-ghost:hover{border-color:#fff}
+
+footer{border-top:1px solid var(--line);padding:36px 0 56px;color:var(--ink-3);font-size:13.5px}
+footer .row2{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;margin-bottom:16px}
+footer a{color:var(--ink-2)}
+.disclaimer{background:var(--g-50);border:1px solid var(--line);border-radius:12px;padding:14px 16px;color:var(--ink-2);line-height:1.7}
+#toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);background:var(--g-900);color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:99}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap nav-in">
+    <a class="brand" href="#top"><img src="icon.png" alt="Linda教务 图标"><span>Linda教务</span></a>
+    <nav class="nav-links">
+      <a href="#features">功能</a>
+      <a href="#shots">界面</a>
+      <a href="#install">安装</a>
+      <a href="#privacy">隐私</a>
+      <a href="#faq">常见问题</a>
+    </nav>
+    <button class="theme-btn" id="themeBtn" aria-label="切换深浅色">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6l1.4 1.4m10 10 1.4 1.4M5.6 18.4 7 17m10-10 1.4-1.4"/><circle cx="12" cy="12" r="4"/></svg>
+    </button>
+    <a class="btn btn-primary btn-sm" href="#install">立即下载</a>
+  </div>
+</header>
+
+<main id="top">
+<!-- HERO -->
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <span class="eyebrow">东北林业大学 · iOS 学生端 · 开源</span>
+      <h1>把教务系统装进手机，<br><span class="hl">课表、考试、成绩</span>一屏看完</h1>
+      <p class="lead">Linda教务 是用 SwiftUI 原生编写的东林教务系统学生端。查课表、看考试、查成绩、找空教室、核对学分完成情况，全部做成顺手的手机界面；账号密码只存在你的 iPhone 上。</p>
+      <div class="cta">
+        <a class="btn btn-primary" id="dlBtn" href="https://github.com/maobuku0010-hub/NEFUJw-iOS/releases/latest">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 19h16"/></svg>
+          <span id="dlText">下载最新版</span>
+        </a>
+        <a class="btn btn-ghost" href="https://github.com/maobuku0010-hub/NEFUJw-iOS/blob/main/%E6%96%B0%E6%89%8B%E6%95%99%E7%A8%8B.md" target="_blank" rel="noopener">新手安装教程</a>
+        <a class="btn btn-ghost" href="https://github.com/maobuku0010-hub/NEFUJw-iOS" target="_blank" rel="noopener">
+          <svg class="icon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.9 1.53 2.36 1.09 2.94.83.09-.65.35-1.09.63-1.34-2.22-.25-4.56-1.11-4.56-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02a9.5 9.5 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.69-4.57 4.94.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"/></svg>
+          GitHub
+        </a>
+      </div>
+      <div class="meta">
+        <span id="verChip">当前版本 v1.5.0</span>
+        <span id="sizeChip">IPA 约 2.7 MB</span>
+        <span>iOS 16+</span>
+        <span>MIT 开源</span>
+        <span id="starChip">GitHub Star 加载中…</span>
+      </div>
+      <div class="notice">第三方个人开源作品，与东北林业大学及教务系统官方无隶属关系。安装需自签名（免费 Apple ID 有效期 7 天）。</div>
+    </div>
+
+    <div>
+      <div class="phone" aria-label="课表界面示意图">
+        <div class="screen">
+          <div class="statusbar"><span>9:41</span><span>5G · 100%</span></div>
+          <div class="appbar"><div class="t">我的课表</div><div class="s">第 9 周 · 2026-2027 学年 第一学期</div></div>
+          <div class="tabs"><span class="tab on">周</span><span class="tab">月</span><span class="tab">年</span><span class="tab">进度</span></div>
+          <div class="tt">
+            <div class="h"></div><div class="h">一</div><div class="h">二</div><div class="h">三</div><div class="h">四</div><div class="h">五</div>
+            <div class="n" style="grid-row:2">1</div><div class="n" style="grid-row:3">2</div>
+            <div class="n" style="grid-row:4">3</div><div class="n" style="grid-row:5">4</div>
+            <div class="n" style="grid-row:6">5</div><div class="n" style="grid-row:7">6</div>
+            <div class="n" style="grid-row:8">7</div><div class="n" style="grid-row:9">8</div>
+            <div class="cell c2" style="grid-column:3;grid-row:2/span 2">高等<br>数学</div>
+            <div class="cell c1" style="grid-column:5;grid-row:2/span 2">森林<br>生态</div>
+            <div class="cell c3" style="grid-column:2;grid-row:4/span 2">大学<br>英语</div>
+            <div class="cell c4" style="grid-column:4;grid-row:4/span 2">程序<br>设计</div>
+            <div class="cell c5" style="grid-column:6;grid-row:4/span 2">树木<br>学</div>
+            <div class="cell c1" style="grid-column:3;grid-row:6/span 2">测量<br>学</div>
+            <div class="cell c2" style="grid-column:5;grid-row:6/span 2">概率<br>论</div>
+            <div class="cell c3" style="grid-column:4;grid-row:8/span 2">体育</div>
+          </div>
+          <div class="tabbar"><b>课表</b><span>考试</span><span>成绩</span><span>工具</span><span>设置</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- STRIP -->
+<div class="strip">
+  <div class="wrap strip-in">
+    <div class="stat"><div class="ic"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3 4 7v10l8 4 8-4V7z"/><path d="m4 7 8 4 8-4M12 11v10"/></svg></div><div><b>SwiftUI 原生</b><small>不是套壳网页</small></div></div>
+    <div class="stat"><div class="ic"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div><div><b>密码只存本机</b><small>Keychain，不上传</small></div></div>
+    <div class="stat"><div class="ic"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v20M2 12h20"/><circle cx="12" cy="12" r="9"/></svg></div><div><b>MIT 开源</b><small>代码全部公开</small></div></div>
+    <div class="stat"><div class="ic"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg></div><div><b>应用内更新</b><small>读取 GitHub Releases</small></div></div>
+  </div>
+</div>
+
+<!-- FEATURES -->
+<section id="features">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">功能</span>
+      <h2>教务门户里能查的，基本都做成了原生页面</h2>
+      <p>查看、查询、下载、统计类功能做成手机界面；选课、报名、申请等写入操作仍然交给系统浏览器，避免误操作。</p>
+    </div>
+    <div class="grid">
+      <div class="card"><div class="ic"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg></div><h3>四种课表视图</h3><p>周 / 月 / 年 / 进度自由切换，左右滑动切周；自动定位当前周，支持学期与校区切换。</p><div class="tags"><i>周视图</i><i>月历总览</i><i>年度汇总</i><i>课程进度条</i></div></div>
+      <div class="card"><div class="ic"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg></div><h3>下一场考试提醒</h3><p>顶部卡片显示课程、时间、地点、座位号与倒计时，可一键写入系统日历并带提前提醒。</p><div class="tags"><i>隐藏已考完</i><i>倒计时</i><i>写入日历</i></div></div>
+      <div class="card"><div class="ic"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></div><h3>成绩与学分</h3><p>过程成绩、课程成绩支持筛选分页与统计；学业完成情况给出学分总览与各课程性质明细。</p><div class="tags"><i>过程成绩</i><i>课程成绩</i><i>学分完成度</i></div></div>
+      <div class="card"><div class="ic"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-5h6v5"/></svg></div><h3>找空教室</h3><p>按周次或日期、校区 / 教学楼 / 教室联动筛选，原生占用矩阵，支持"只看全时段空闲"。</p><div class="tags"><i>占用矩阵</i><i>联动筛选</i><i>教室搜索</i></div></div>
+      <div class="card"><div class="ic"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4h16v12H4z"/><path d="M8 20h8M12 16v4"/></svg></div><h3>全部教务功能</h3><p>"工具 → 全部教务功能"按门户 7 大类汇总；培养方案、学籍卡片等 PDF 可在线预览并导出。</p><div class="tags"><i>开课查询</i><i>各类课表</i><i>补考查询</i><i>PDF 导出</i></div></div>
+      <div class="card"><div class="ic"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></div><h3>多账号与主题</h3><p>多账号保存在本机 Keychain，可设默认账号与自动登录；6 种主题色，缓存离线可用。</p><div class="tags"><i>多账号</i><i>6 种主题</i><i>离线缓存</i></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- SHOTS -->
+<section id="shots" style="background:var(--g-50)">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">界面</span>
+      <h2>为手机而做，不是把网页缩小</h2>
+      <p>下面是界面示意。想放真实截图，把图片放进 <code>docs/</code> 目录并替换对应位置即可。</p>
+    </div>
+    <div class="shots">
+      <figure class="shot" style="margin:0">
+        <div class="phone"><div class="screen">
+          <div class="statusbar"><span>9:41</span><span>5G · 100%</span></div>
+          <div class="appbar"><div class="t">考试安排</div><div class="s">2026-2027 第一学期 · 期末</div></div>
+          <div class="mini">
+            <div class="next"><div class="k">下一场考试</div><div class="v">森林生态学</div><div class="d">1 月 8 日 08:00 · 丹青楼 204 · 座位 27</div><div class="countdown"><b>9 天</b><b>12 时</b><b>30 分</b></div></div>
+            <div class="row"><div class="k">1 月 10 日 14:00</div><div class="v">概率论与数理统计 · 锦绣楼 101</div></div>
+            <div class="row"><div class="k">1 月 13 日 08:00</div><div class="v">树木学 · 丹青楼 302</div></div>
+            <div class="row" style="opacity:.55"><div class="k">已考完 · 已隐藏 6 场</div><div class="v">点击可显示</div></div>
+          </div>
+          <div class="tabbar"><span>课表</span><b>考试</b><span>成绩</span><span>工具</span><span>设置</span></div>
+        </div></div>
+        <figcaption>考试：下一场重点提醒 + 倒计时</figcaption>
+      </figure>
+
+      <figure class="shot" style="margin:0">
+        <div class="phone"><div class="screen">
+          <div class="statusbar"><span>9:41</span><span>5G · 100%</span></div>
+          <div class="appbar"><div class="t">课程进度</div><div class="s">按科目统计已完成小节</div></div>
+          <div class="mini">
+            <div class="row"><div class="k">森林生态学 · 本学期</div><div class="v">32 / 48 小节</div><div class="bar" style="margin-top:8px"><i style="width:66%"></i></div></div>
+            <div class="row"><div class="k">高等数学 · 本学期</div><div class="v">40 / 48 小节</div><div class="bar" style="margin-top:8px"><i style="width:83%"></i></div></div>
+            <div class="row"><div class="k">大学英语 · 本周</div><div class="v">3 / 4 小节</div><div class="bar" style="margin-top:8px"><i style="width:75%"></i></div></div>
+            <div class="row"><div class="k">树木学 · 本日</div><div class="v">1 / 2 小节</div><div class="bar" style="margin-top:8px"><i style="width:50%"></i></div></div>
+          </div>
+          <div class="tabbar"><b>课表</b><span>考试</span><span>成绩</span><span>工具</span><span>设置</span></div>
+        </div></div>
+        <figcaption>进度：本日 / 本周 / 本月 / 本学期</figcaption>
+      </figure>
+
+      <figure class="shot" style="margin:0">
+        <div class="phone"><div class="screen">
+          <div class="statusbar"><span>9:41</span><span>5G · 100%</span></div>
+          <div class="appbar"><div class="t">教室使用情况</div><div class="s">丹青楼 · 第 9 周 周三</div></div>
+          <div class="mini">
+            <div class="row"><div class="k">筛选</div><div class="v">只看全时段空闲 · 空闲 12 间</div></div>
+            <div class="row"><div class="v">丹青 101</div><div class="k" style="margin-top:6px">1–2 节 空闲 · 3–4 节 占用 · 5–8 节 空闲</div></div>
+            <div class="row"><div class="v">丹青 204</div><div class="k" style="margin-top:6px">1–8 节 全天空闲</div></div>
+            <div class="row"><div class="v">丹青 302</div><div class="k" style="margin-top:6px">1–4 节 占用 · 5–8 节 空闲</div></div>
+          </div>
+          <div class="tabbar"><span>课表</span><span>考试</span><span>成绩</span><b>工具</b><span>设置</span></div>
+        </div></div>
+        <figcaption>教室：占用矩阵，空教室一眼找到</figcaption>
+      </figure>
+    </div>
+    <p class="shot-note">* 以上为界面示意，实际以 App 内为准</p>
+  </div>
+</section>
+
+<!-- INSTALL -->
+<section id="install">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">安装</span>
+      <h2>三步装上 iPhone</h2>
+      <p>IPA 为未签名包，iOS 不能直接安装，需要用你自己的 Apple ID 自签。免费 Apple ID 签的 App 7 天有效，到期续签，数据不丢。</p>
+    </div>
+    <div class="steps">
+      <div class="step"><h3>下载未签名 IPA</h3><p>点击 <a href="https://github.com/maobuku0010-hub/NEFUJw-iOS/releases/latest" target="_blank" rel="noopener">Releases</a> 下载最新的 <code>NEFUJw-unsigned.ipa</code>（约 2.7 MB）。</p></div>
+      <div class="step"><h3>用自签工具签名</h3><p>推荐 <a href="https://iloader.app" target="_blank" rel="noopener">iLoader</a>（Windows 需先装 iTunes）；AltStore / SideStore 可作备选。</p></div>
+      <div class="step"><h3>安装并登录</h3><p>数据线连接 iPhone 完成安装，打开 App 用教务账号登录即可。遇到问题看 <a href="https://github.com/maobuku0010-hub/NEFUJw-iOS/blob/main/%E6%96%B0%E6%89%8B%E6%95%99%E7%A8%8B.md" target="_blank" rel="noopener">新手教程</a>。</p></div>
+    </div>
+    <div style="margin-top:26px;display:flex;flex-wrap:wrap;gap:12px;align-items:center">
+      <a class="btn btn-primary" href="https://github.com/maobuku0010-hub/NEFUJw-iOS/releases/latest">下载最新版 IPA</a>
+      <a class="btn btn-ghost" href="https://github.com/maobuku0010-hub/NEFUJw-iOS/blob/main/%E6%96%B0%E6%89%8B%E6%95%99%E7%A8%8B.md" target="_blank" rel="noopener">查看完整图文教程</a>
+      <button class="btn btn-ghost" id="copyBtn">复制本页链接</button>
+    </div>
+  </div>
+</section>
+
+<!-- PRIVACY -->
+<section id="privacy" style="background:var(--g-50)">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">隐私与安全</span>
+      <h2>你的账号和成绩，不会经过任何第三方服务器</h2>
+    </div>
+    <div class="privacy">
+      <div class="grid-2">
+        <div>
+          <h3>数据怎么走</h3>
+          <ul>
+            <li>教务数据由应用内已登录的 WebView 获取，只与 <code>jwxt.nefu.edu.cn</code> 通信。</li>
+            <li>不绕过登录鉴权，不抓包，不使用越权参数。</li>
+            <li>账号密码仅保存在本机 Keychain（ThisDeviceOnly），不上传服务器。</li>
+            <li>无统计、无广告 SDK。</li>
+          </ul>
+        </div>
+        <div>
+          <h3>更新检查</h3>
+          <ul>
+            <li>设置 → 项目信息 → 检查更新，只读取 GitHub 公开的 Release 信息。</li>
+            <li>不上传任何账号、成绩或课表数据。</li>
+            <li>新版本不会自动安装，需自行签名后覆盖安装。</li>
+            <li>缓存保存在 App 私有目录，可随时在设置中清除。</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section id="faq">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">常见问题</span>
+      <h2>装之前先看这几条</h2>
+    </div>
+    <div style="max-width:820px">
+      <details open><summary>为什么不能像普通 App 一样直接安装？</summary><p>因为没有上架 App Store，IPA 是未签名的。iOS 要求所有 App 都有开发者签名，所以需要用你自己的 Apple ID 自签。免费 Apple ID 签的 App 7 天有效，到期用同一工具续签即可，数据不会丢。</p></details>
+      <details><summary>这个 App 是学校官方的吗？</summary><p>不是。它是第三方个人开发的开源学习交流作品，与东北林业大学及教务系统官方无隶属关系。使用时请遵守学校教务系统的相关规定，风险自负。</p></details>
+      <details><summary>选课、报名这类操作能在 App 里完成吗？</summary><p>不能。选课、报名、申请、提交、修改密码等写入操作会跳转到系统默认浏览器完成，登录状态由浏览器自行维护。App 只做查看、查询、下载和统计，避免误操作。</p></details>
+      <details><summary>支持哪些系统版本？</summary><p>iOS 16 及以上。iPhone 与 iPad 均可运行。</p></details>
+      <details><summary>没有 Mac 可以自己编译吗？</summary><p>可以。仓库内置 GitHub Actions 工作流，推送 main 或手动运行 "Build unsigned IPA" 即可在云端用 macOS 编译出未签名 IPA，不需要 Mac 或 Xcode。</p></details>
+      <details><summary>教务系统改版了会怎样？</summary><p>课表、考试、成绩等页面依赖解析脚本，教务改版后可能需要适配。遇到问题欢迎提 Issue，但请不要在 Issue 中粘贴账号、密码、cookie、成绩或课表等个人数据。</p></details>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section style="padding-top:0">
+  <div class="wrap">
+    <div class="cta-box">
+      <h2>现在就把它装到手机上</h2>
+      <p>开源、免费、无广告。有问题或想法，欢迎在 GitHub 提 Issue 或 Pull Request。</p>
+      <div class="cta" style="justify-content:center">
+        <a class="btn btn-ghost" href="https://github.com/maobuku0010-hub/NEFUJw-iOS/releases/latest">下载最新版</a>
+        <a class="btn btn-ghost" href="https://github.com/maobuku0010-hub/NEFUJw-iOS" target="_blank" rel="noopener">前往 GitHub 仓库</a>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="row2">
+      <div><strong>Linda教务</strong> · NEFUJw-iOS · MIT License</div>
+      <div style="display:flex;gap:16px;flex-wrap:wrap">
+        <a href="https://github.com/maobuku0010-hub/NEFUJw-iOS" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/maobuku0010-hub/NEFUJw-iOS/releases" target="_blank" rel="noopener">Releases</a>
+        <a href="https://github.com/maobuku0010-hub/NEFUJw-iOS/issues" target="_blank" rel="noopener">Issues</a>
+        <a href="https://github.com/maobuku0010-hub/NEFUJw-iOS/blob/main/LICENSE" target="_blank" rel="noopener">许可证</a>
+      </div>
+    </div>
+    <div class="disclaimer">本项目是第三方个人开发的开源学习交流作品，与东北林业大学及教务系统官方无隶属关系。按"现状"提供，不提供任何明示或默示担保，使用产生的后果由使用者自行承担。功能与页面结构思路参考安卓版 <a href="https://github.com/kkkank/NEFUJwApp" target="_blank" rel="noopener">kkkank/NEFUJwApp</a>，本工程为独立 SwiftUI 实现。</div>
+  </div>
+</footer>
+
+<div id="toast" role="status">已复制链接</div>
+
+<script>
+(function(){
+  var REPO = "maobuku0010-hub/NEFUJw-iOS";
+
+  // 主题
+  var root = document.documentElement;
+  var saved = localStorage.getItem("linda-theme");
+  if (saved === "dark") root.setAttribute("data-theme","dark");
+  document.getElementById("themeBtn").addEventListener("click", function(){
+    var dark = root.getAttribute("data-theme") === "dark";
+    if (dark) { root.removeAttribute("data-theme"); localStorage.setItem("linda-theme","light"); }
+    else { root.setAttribute("data-theme","dark"); localStorage.setItem("linda-theme","dark"); }
+  });
+
+  // 复制链接
+  document.getElementById("copyBtn").addEventListener("click", function(){
+    var url = location.href;
+    var done = function(){
+      var t = document.getElementById("toast");
+      t.classList.add("on");
+      setTimeout(function(){ t.classList.remove("on"); }, 1800);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(done, fallback);
+    } else { fallback(); }
+    function fallback(){
+      var i = document.createElement("input");
+      i.value = url; document.body.appendChild(i); i.select();
+      try { document.execCommand("copy"); done(); } catch(e) {}
+      document.body.removeChild(i);
+    }
+  });
+
+  // 动态读取最新 Release（失败则保留页面上的静态兜底文案）
+  function fmtSize(n){ return (n/1048576).toFixed(1) + " MB"; }
+  fetch("https://api.github.com/repos/" + REPO + "/releases/latest")
+    .then(function(r){ return r.ok ? r.json() : Promise.reject(); })
+    .then(function(d){
+      var ipa = null;
+      (d.assets || []).forEach(function(a){ if (/\.ipa$/i.test(a.name)) ipa = a; });
+      var dl = document.getElementById("dlBtn");
+      var txt = document.getElementById("dlText");
+      if (ipa) {
+        dl.href = ipa.browser_download_url;
+        txt.textContent = "下载 " + d.tag_name + "（" + fmtSize(ipa.size) + "）";
+        document.getElementById("sizeChip").textContent = "IPA 约 " + fmtSize(ipa.size);
+      } else {
+        txt.textContent = "下载 " + d.tag_name;
+      }
+      document.getElementById("verChip").textContent = "当前版本 " + d.tag_name;
+    })
+    .catch(function(){});
+
+  // Star 数
+  fetch("https://api.github.com/repos/" + REPO)
+    .then(function(r){ return r.ok ? r.json() : Promise.reject(); })
+    .then(function(d){
+      document.getElementById("starChip").textContent = "GitHub Star " + (d.stargazers_count || 0);
+    })
+    .catch(function(){ document.getElementById("starChip").textContent = "GitHub 开源"; });
+})();
+</script>
+</body>
+</html>
