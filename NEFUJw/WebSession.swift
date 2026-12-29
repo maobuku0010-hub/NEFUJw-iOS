@@ -129,6 +129,8 @@ final class WebSession {
     static let academicProgressURL = URL(string: base + "/jsxsd/xxwcqk/xxwcqk_idxOntx.do")!
     static let academicProgressFrameURL = URL(string: base + "/jsxsd/xxwcqk/xxwcqkOnkclb.do?isdb=0&xs0101id=")!
     static let makeupQueryURL = URL(string: base + "/jsxsd/kscj/bkbm_query")!
+    static let classroomURL = URL(string: base + "/jsxsd/kbxx/jsjy_query")!
+    static let classroomQueryURL = URL(string: base + "/jsxsd/kbxx/jsjy_query2")!
 
     static let homePath = "/jsxsd/framework/xsMainV.htmlx"
     static let trainingPlanPath = "/jsxsd/pyfa/pyfa_query"
@@ -237,6 +239,33 @@ final class WebSession {
         defer { fetcher.close() }
         guard await fetcher.load(base, timeout: 30) else { return nil }
         _ = await fetcher.evaluate(Scripts.fetchText(url: url.absoluteString))
+        for _ in 0..<150 {
+            try? await Task.sleep(nanoseconds: 200_000_000)
+            guard let raw = await fetcher.evaluate("JSON.stringify(window.__ft||null)"),
+                  let root = Parser.object(raw) else { continue }
+            if Parser.bool(root["done"]) {
+                return WebTextResponse(
+                    text: Parser.string(root["text"]),
+                    isLogin: Parser.bool(root["login"]),
+                    status: Parser.int(root["status"]),
+                    contentType: Parser.string(root["ct"]),
+                    error: Parser.string(root["error"])
+                )
+            }
+        }
+        return nil
+    }
+
+    /// 在已登录页面内用 POST 表单请求接口（教室使用情况矩阵等）。
+    func postFormText(
+        url: URL,
+        base: URL = WebSession.homeURL,
+        form: [(String, String)]
+    ) async -> WebTextResponse? {
+        let fetcher = PageFetcher()
+        defer { fetcher.close() }
+        guard await fetcher.load(base, timeout: 30) else { return nil }
+        _ = await fetcher.evaluate(Scripts.fetchFormText(url: url.absoluteString, form: form))
         for _ in 0..<150 {
             try? await Task.sleep(nanoseconds: 200_000_000)
             guard let raw = await fetcher.evaluate("JSON.stringify(window.__ft||null)"),

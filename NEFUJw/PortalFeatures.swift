@@ -47,6 +47,7 @@ enum PortalRoute {
     case graduationQuery
     case academicProgress
     case makeupQuery
+    case classroomUsage
     case browser
     case unavailable
 }
@@ -63,7 +64,7 @@ struct PortalMenuItem: Identifiable {
 
     var isNative: Bool {
         switch route {
-        case .tab, .courseScores, .trainingPlan, .officialPlanPreview, .studentCard, .selectionResults, .graduateTimetable, .courseInfo, .graduationQuery, .academicProgress, .makeupQuery:
+        case .tab, .courseScores, .trainingPlan, .officialPlanPreview, .studentCard, .selectionResults, .graduateTimetable, .courseInfo, .graduationQuery, .academicProgress, .makeupQuery, .classroomUsage:
             return true
         case .browser, .unavailable:
             return false
@@ -81,7 +82,7 @@ enum PortalCatalog {
         PortalMenuItem(id: "NEW_XSD_PYGL_XKGL_NXSXKZX", category: .cultivation, group: "选课管理", title: "学生选课中心", path: "/jsxsd/xsxk/xklc_list", route: .browser, isWrite: true, symbol: "square.and.pencil"),
         PortalMenuItem(id: "NEW_XSD_PYGL_XKGL_XSXKJGCX", category: .cultivation, group: "选课管理", title: "选课结果查询", path: "/jsxsd/xkgl/xsxkjgcx", route: .selectionResults, isWrite: false, symbol: "checklist"),
         PortalMenuItem(id: "NEW_XSD_PYGL_XKGL_KKKCCX", category: .cultivation, group: "选课管理", title: "开课课程信息查询", path: "/jsxsd/xkgl/kkkcxxQuery", route: .courseInfo, isWrite: false, symbol: "book"),
-        PortalMenuItem(id: "NEW_XSD_PYGL_XKGL_JSJYSQ", category: .cultivation, group: "日常管理", title: "教室使用情况", path: "/jsxsd/kbxx/jsjy_query", route: .browser, isWrite: false, symbol: "mappin.and.ellipse"),
+        PortalMenuItem(id: "NEW_XSD_PYGL_XKGL_JSJYSQ", category: .cultivation, group: "日常管理", title: "教室使用情况", path: "/jsxsd/kbxx/jsjy_query", route: .classroomUsage, isWrite: false, symbol: "mappin.and.ellipse"),
         PortalMenuItem(id: "NEW_XSD_ZDDS_XZDS", category: .cultivation, group: "指导导师", title: "指导导师选择", path: "/jsxsd/xsks/zdds_query_10225", route: .browser, isWrite: true, symbol: "person.2"),
         PortalMenuItem(id: "NEW_XSD_KSBM_WDKS_KSAPCX", category: .exams, group: "我的考试", title: "考试安排查询", path: "/jsxsd/xsks/xsksap_query", route: .tab(.exams), isWrite: false, symbol: "pencil.and.list.clipboard"),
         PortalMenuItem(id: "NEW_XSD_XJCJ_WDCJ_KCCJCX", category: .exams, group: "我的成绩", title: "课程成绩查询", path: "/jsxsd/kscj/cjcx_frm", route: .courseScores, isWrite: false, symbol: "chart.bar.doc.horizontal"),
@@ -183,7 +184,7 @@ struct PortalFunctionsView: View {
             PortalMenuRow(item: item, badge: "未开放", trailing: .none)
                 .opacity(0.65)
 
-        case .courseScores, .trainingPlan, .officialPlanPreview, .studentCard, .selectionResults, .graduateTimetable, .courseInfo, .graduationQuery, .academicProgress, .makeupQuery:
+        case .courseScores, .trainingPlan, .officialPlanPreview, .studentCard, .selectionResults, .graduateTimetable, .courseInfo, .graduationQuery, .academicProgress, .makeupQuery, .classroomUsage:
             NavigationLink {
                 destination(for: item)
             } label: {
@@ -215,6 +216,8 @@ struct PortalFunctionsView: View {
             AcademicProgressView()
         case .makeupQuery:
             MakeupQueryView()
+        case .classroomUsage:
+            ClassroomUsageView()
         default:
             EmptyView()
         }

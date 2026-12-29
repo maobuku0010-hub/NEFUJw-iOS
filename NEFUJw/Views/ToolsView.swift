@@ -49,7 +49,7 @@ struct ToolsView: View {
                     }
 
                     NavigationLink {
-                        WebToolView(title: "教室使用情况", path: WebSession.classroomPath)
+                        ClassroomUsageView()
                     } label: {
                         ToolRow(icon: "mappin.and.ellipse", title: "教室使用情况", subtitle: "按周次或日期查询教室空闲与占用")
                     }
@@ -69,7 +69,7 @@ struct ToolsView: View {
                     Text("“全部教务功能”按教务门户菜单汇总全部入口：查看/查询类功能在应用内显示，选课、报名、申请等写入操作使用系统默认浏览器打开。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    Text("“网页版教务系统”使用系统默认浏览器打开；教室使用情况暂为应用内网页，后续会补齐原生页面。")
+                    Text("“网页版教务系统”使用系统默认浏览器打开；教室使用情况为原生页面，各类课表查询暂用系统浏览器。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Text("抢课助手默认关闭，需在设置中同意免责声明后开启；开启后可从本页进入专门的应用内选课页面。仅用于技术学习交流，请遵守学校教务系统的使用规定。")

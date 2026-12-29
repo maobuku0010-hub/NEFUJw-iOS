@@ -938,6 +938,66 @@ enum Scripts {
     })()
     """#
 
+    /// 教室使用情况入口页表单选项与默认值。
+    static let classroomFormOptions = #"""
+    (function(){
+      function opts(id){
+        var s=document.getElementById(id); var out=[];
+        if(!s||!s.options) return out;
+        for(var i=0;i<s.options.length;i++){
+          var v=String(s.options[i].value||'').replace(/^\s+|\s+$/g,'');
+          var t=String(s.options[i].textContent||'').replace(/\s+/g,' ').replace(/^\s+|\s+$/g,'');
+          out.push({v:v,t:t});
+        }
+        return out;
+      }
+      function val(id){var e=document.getElementById(id);return e?String(e.value||''):'';}
+      var isLogin=!!(document.getElementById('userAccount')&&document.getElementById('userPassword'))||(document.title||'').indexOf('登录')>=0;
+      return {
+        isLogin:isLogin,
+        terms:opts('xnxq'),modes:opts('kbjcmsid'),campuses:opts('xqbh'),roomTypes:opts('jslx'),
+        operators:opts('bjfh'),units:opts('yx'),
+        xnxqh:val('xnxqh')||val('xnxq'),jyms:val('jyms')||'0',kbjcmsid:val('kbjcmsid'),
+        xqbh:val('xqbh'),jxqbh:val('jxqbh'),jxlbh:val('jxlbh'),jsbh:val('jsbh'),jslx:val('jslx'),
+        bjfh:val('bjfh')||'=',yx:val('yx'),selectZc:val('selectZc'),selectXq:val('selectXq'),selectJc:val('selectJc')
+      };
+    })()
+    """#
+
+    /// 在当前页面内用 POST 表单读取接口（教室矩阵等需要 POST 的接口）。
+    static func fetchFormText(url: String, form: [(String, String)]) -> String {
+        #"""
+        (function(){
+          window.__ft={done:false,ok:false,status:0,ct:'',text:'',login:false,error:''};
+          fetch(__URL__,{
+            method:'POST',
+            credentials:'include',
+            headers:{
+              'Content-Type':'application/x-www-form-urlencoded; charset=UTF-8',
+              'X-Requested-With':'XMLHttpRequest',
+              'Accept':'application/json, text/javascript, */*; q=0.01'
+            },
+            body:new URLSearchParams(__FORM__).toString()
+          }).then(function(r){
+            window.__ft.status=r.status;
+            window.__ft.ct=r.headers.get('content-type')||'';
+            window.__ft.ok=r.ok;
+            return r.text();
+          }).then(function(t){
+            window.__ft.text=t;
+            window.__ft.login=t.indexOf('userAccount')>=0&&t.indexOf('userPassword')>=0;
+            window.__ft.done=true;
+          }).catch(function(e){
+            window.__ft.error=String(e);
+            window.__ft.done=true;
+          });
+          return 'started';
+        })()
+        """#
+            .replacingOccurrences(of: "__URL__", with: jsonString(url))
+            .replacingOccurrences(of: "__FORM__", with: jsObject(form))
+    }
+
     /// 在登录页面内用 fetch 读取文本/JSON 接口，结果放在 window.__ft（同源 Cookie + AJAX 头）。
     static func fetchText(url: String) -> String {
         #"""

@@ -96,6 +96,12 @@ struct SettingsView: View {
             }
             .disabled(model.loginBusy)
 
+            NavigationLink {
+                WebToolView(title: "应用内登录", path: WebSession.homePath)
+            } label: {
+                Label("应用内登录（同步教务会话）", systemImage: "person.crop.circle")
+            }
+
             if !model.loginMessage.isEmpty {
                 Text(model.loginMessage)
                     .font(.caption)
@@ -151,7 +157,7 @@ struct SettingsView: View {
         } header: {
             Text("账号与登录")
         } footer: {
-            Text("保存账号后可在启动时静默登录；密码只存本机 Keychain（ThisDeviceOnly），不会上传任何服务器。也可以先在“工具”页的网页版里手动登录，再回到这里检测登录状态。")
+            Text("保存账号后可在启动时静默登录；密码只存本机 Keychain（ThisDeviceOnly），不会上传任何服务器。自动登录失败时，可打开“应用内登录”完成登录，再回到这里点“检测登录状态”。")
         }
     }
 
