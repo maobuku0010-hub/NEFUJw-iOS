@@ -108,13 +108,13 @@ enum PortalCatalog {
         items.filter { $0.category == category }
     }
 
-    /// 仍有只读功能暂用浏览器时的提示开关；全部原生化后自动消失。
-    static var hasBrowserFallback: Bool {
-        items.contains { item in
+    /// 暂时仍走浏览器的只读功能；全部原生化后自动为空。
+    static var browserFallbackReadOnlyTitles: [String] {
+        items.filter { item in
             guard !item.isWrite else { return false }
             if case .browser = item.route { return true }
             return false
-        }
+        }.map(\.title)
     }
 }
 
@@ -147,8 +147,8 @@ struct PortalFunctionsView: View {
                 Text("查询、查看类功能在应用内以手机界面展示；选课、报名、申请等会修改教务数据的操作会使用系统默认浏览器打开，浏览器内可能需要单独登录教务系统。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                if PortalCatalog.hasBrowserFallback {
-                    Text("部分只读功能目前暂用系统浏览器打开，后续会继续补齐原生页面。")
+                if !PortalCatalog.browserFallbackReadOnlyTitles.isEmpty {
+                    Text("只读功能中的“\(PortalCatalog.browserFallbackReadOnlyTitles.joined(separator: "、"))”目前仍使用系统浏览器打开，后续会继续补齐原生页面。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }

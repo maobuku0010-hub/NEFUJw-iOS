@@ -227,7 +227,7 @@ final class ClassroomUsageViewModel: ObservableObject {
             linkedLoading = false
             return
         }
-        if roomResult.options.isEmpty {
+        if roomResult.options?.isEmpty ?? true {
             roomResult = await fetchLinkedOptions(app: app, path: "/jsxsd/kbxx/jsjy_processAjax", params: oldRoomParams)
             if generation != linkedGeneration { return }
             if roomResult.login {
@@ -411,7 +411,7 @@ final class ClassroomUsageViewModel: ObservableObject {
         let argCount = (root[safe: 6] as? [Any])?.count ?? 0
         let roomRows = (root[safe: 4] as? [Any]) ?? []
 
-        let selectedXq = Set(filter.selectXq.split(separator: ",").compactMap { Int($0.trimmed) })
+        let selectedXq = Set(filter.selectXq.split(separator: ",").compactMap { Int(String($0).trimmed) })
         let selectedJc = Set(filter.selectJc.split(separator: ",").map { String($0).trimmed }.filter { !$0.isEmpty })
 
         var columns: [ClassroomColumn] = []
