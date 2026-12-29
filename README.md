@@ -10,6 +10,8 @@
     <img src="https://img.shields.io/badge/Swift-SwiftUI-orange" alt="SwiftUI" />
   </p>
   <p>
+    <a href="https://maobuku0010-hub.github.io/NEFUJw-iOS/">在线安装页（推荐）</a>
+    ·
     <a href="https://github.com/maobuku0010-hub/NEFUJw-iOS/releases/latest">下载最新版</a>
     ·
     <a href="新手教程.md">新手安装与自签教程</a>
@@ -94,12 +96,12 @@
 
 ## 下载与安装
 
-> **普通用户不需要 GitHub 账号，也不需要 Fork、上传仓库、运行 Actions 或自行编译。** 直接下载 Release 中的 `NEFUJw-unsigned.ipa`，按 [新手教程.md](新手教程.md) 用 iLoader 等工具自签安装即可。
+> **普通用户不需要 GitHub 账号，也不需要 Fork、上传仓库、运行 Actions 或自行编译。** 打开 [在线安装页](https://maobuku0010-hub.github.io/NEFUJw-iOS/) 点“下载未签名 IPA”，或直接下载 Release 中的 `NEFUJw-unsigned.ipa`，再按 [新手教程.md](新手教程.md) 用 iLoader 等工具自签安装即可。
 
-### 方式一：直接下载 Releases（推荐）
+### 方式一：官网在线安装页 / Releases 下载（推荐）
 
-1. 打开 [最新 Release](https://github.com/maobuku0010-hub/NEFUJw-iOS/releases/latest)。
-2. 下载 `NEFUJw-unsigned.ipa`（未签名）。
+1. 打开 [在线安装页](https://maobuku0010-hub.github.io/NEFUJw-iOS/) 点“下载未签名 IPA”；或打开 [最新 Release](https://github.com/maobuku0010-hub/NEFUJw-iOS/releases/latest) 下载 `NEFUJw-unsigned.ipa`（未签名）。
+2. 确认下载的是 `NEFUJw-unsigned.ipa`，不是源码包。
 3. 使用 iLoader、AltStore、Sideloadly 等工具自签安装；具体步骤见 [新手教程.md](新手教程.md)。
 4. 应用显示名为 **Linda教务**，桌面图标为绿色 LD 图标。
 
