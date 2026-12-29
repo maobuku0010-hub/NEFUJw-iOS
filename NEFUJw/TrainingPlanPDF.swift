@@ -57,7 +57,7 @@ enum TrainingPlanPDFRenderer {
         let format = UIGraphicsPDFRendererFormat()
         format.documentInfo = [
             kCGPDFContextTitle as String: "培养方案",
-            kCGPDFContextCreator as String: "林大教务"
+            kCGPDFContextCreator as String: "Linda教务"
         ]
         let renderer = UIGraphicsPDFRenderer(bounds: pageRect, format: format)
 

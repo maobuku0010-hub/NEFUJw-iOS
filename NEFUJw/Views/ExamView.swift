@@ -5,6 +5,8 @@ struct ExamView: View {
     @EnvironmentObject private var model: AppModel
     @State private var alertMessage = ""
     @State private var showAlert = false
+    @State private var showPastExams = false
+    @State private var now = Date()
 
     var body: some View {
         NavigationStack {
@@ -34,6 +36,13 @@ struct ExamView: View {
                     if !term.isEmpty { model.examTerm = term }
                 }
                 await model.autoRefreshExamIfNeeded()
+            }
+            .task {
+                while !Task.isCancelled {
+                    try? await Task.sleep(nanoseconds: 30_000_000_000)
+                    if Task.isCancelled { break }
+                    now = Date()
+                }
             }
             .alert("日历", isPresented: $showAlert) {
                 Button("好", role: .cancel) {}
@@ -72,6 +81,28 @@ struct ExamView: View {
                             category: value
                         )
                     }
+                }
+
+                if completedCount > 0 || showPastExams {
+                    Button {
+                        showPastExams.toggle()
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: showPastExams ? "eye.slash" : "eye")
+                            Text(showPastExams ? "隐藏已考完" : "显示已考完（\(completedCount)）")
+                        }
+                        .font(.subheadline)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(
+                            showPastExams
+                                ? Color.accentColor.opacity(0.18)
+                                : Color.gray.opacity(0.14)
+                        )
+                        .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(showPastExams ? "隐藏已考完的考试" : "显示已考完的考试")
                 }
             }
             .padding(.horizontal, 12)
@@ -125,23 +156,61 @@ struct ExamView: View {
                 }
                 .refreshable { await reload() }
             } else {
-                ScrollView {
-                    LazyVStack(spacing: 10) {
-                        ForEach(exam.rows.indices, id: \.self) { index in
-                            ExamCardView(
-                                headers: exam.headers,
-                                row: exam.rows[index],
-                                onAddCalendar: {
+                let items = visibleItems
+                if items.isEmpty {
+                    ScrollView {
+                        VStack(spacing: 12) {
+                            EmptyState(
+                                "暂无未考考试",
+                                systemImage: "checkmark.seal",
+                                message: "当前条件下的考试均已结束，可点击上方“显示已考完”查看历史考试。"
+                            )
+                            if !showPastExams, completedCount > 0 {
+                                Button("显示已考完（\(completedCount)）") {
+                                    showPastExams = true
+                                }
+                                .buttonStyle(.borderedProminent)
+                            }
+                        }
+                        .padding(.vertical, 24)
+                    }
+                    .refreshable { await reload() }
+                } else {
+                    ScrollView {
+                        LazyVStack(spacing: 10) {
+                            if let next = nextExam {
+                                NextExamCard(item: next, now: now) {
                                     Task { @MainActor in
-                                        await addToCalendar(headers: exam.headers, row: exam.rows[index])
+                                        await addToCalendar(headers: next.headers, row: next.row)
                                     }
                                 }
-                            )
+                            }
+
+                            ForEach(items) { item in
+                                ExamCardView(
+                                    headers: item.headers,
+                                    row: item.row,
+                                    isNext: item.id == nextExam?.id,
+                                    isPast: item.isCompleted(asOf: now),
+                                    onAddCalendar: {
+                                        Task { @MainActor in
+                                            await addToCalendar(headers: item.headers, row: item.row)
+                                        }
+                                    }
+                                )
+                            }
+
+                            if !showPastExams, completedCount > 0 {
+                                Text("已隐藏 \(completedCount) 场已考完的考试")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .padding(.top, 2)
+                            }
                         }
+                        .padding(12)
                     }
-                    .padding(12)
+                    .refreshable { await reload() }
                 }
-                .refreshable { await reload() }
             }
         } else if model.examLoading {
             LoadingState("正在加载考试安排…")
@@ -169,6 +238,23 @@ struct ExamView: View {
             term: model.examTerm.isEmpty ? nil : model.examTerm,
             category: model.examCategory.isEmpty ? nil : model.examCategory
         )
+    }
+
+    private var scheduleItems: [ExamScheduleItem] {
+        guard let exam = model.exam else { return [] }
+        return ExamScheduleBuilder.makeItems(headers: exam.headers, rows: exam.rows)
+    }
+
+    private var completedCount: Int {
+        scheduleItems.filter { $0.isCompleted(asOf: now) }.count
+    }
+
+    private var nextExam: ExamScheduleItem? {
+        ExamScheduleBuilder.nextExam(from: scheduleItems, asOf: now)
+    }
+
+    private var visibleItems: [ExamScheduleItem] {
+        ExamScheduleBuilder.displayItems(from: scheduleItems, showPast: showPastExams, asOf: now)
     }
 
     private func addToCalendar(headers: [String], row: [String]) async {
@@ -214,6 +300,8 @@ struct ExamView: View {
 struct ExamCardView: View {
     let headers: [String]
     let row: [String]
+    var isNext: Bool = false
+    var isPast: Bool = false
     let onAddCalendar: () -> Void
 
     private var name: String {
@@ -239,8 +327,29 @@ struct ExamCardView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(name.isEmpty ? "考试" : name)
-                .font(.headline)
+            HStack(alignment: .center, spacing: 6) {
+                Text(name.isEmpty ? "考试" : name)
+                    .font(.headline)
+                if isNext {
+                    Text("下一场")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.tint)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Color.accentColor.opacity(0.12))
+                        .clipShape(Capsule())
+                }
+                if isPast {
+                    Text("已考完")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Color.gray.opacity(0.12))
+                        .clipShape(Capsule())
+                }
+                Spacer(minLength: 0)
+            }
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(fields.indices, id: \.self) { index in
                     InfoRow(label: fields[index].0, value: fields[index].1)
@@ -256,5 +365,82 @@ struct ExamCardView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .cardBackground()
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .stroke(isNext ? Color.accentColor.opacity(0.45) : Color.clear, lineWidth: 1)
+        )
+    }
+}
+
+@MainActor
+struct NextExamCard: View {
+    let item: ExamScheduleItem
+    let now: Date
+    let onAddCalendar: () -> Void
+
+    private var ongoing: Bool {
+        item.isOngoing(asOf: now)
+    }
+
+    private var tint: Color {
+        ongoing ? .orange : .accentColor
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Label(ongoing ? "正在进行的考试" : "下一场考试", systemImage: "bell.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(tint)
+                Spacer(minLength: 6)
+                Text(ExamScheduleBuilder.countdownText(for: item, asOf: now))
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(tint)
+            }
+
+            Text(item.name.isEmpty ? "考试" : item.name)
+                .font(.title3.bold())
+                .multilineTextAlignment(.leading)
+
+            if !item.displayTime.isEmpty {
+                Label(item.displayTime, systemImage: "calendar")
+                    .font(.subheadline)
+                    .foregroundStyle(.primary)
+            }
+            if !item.location.isEmpty {
+                Label(item.location, systemImage: "mappin.and.ellipse")
+                    .font(.subheadline)
+                    .foregroundStyle(.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if !item.seat.isEmpty {
+                Label("座位号 \(item.seat)", systemImage: "number")
+                    .font(.subheadline)
+                    .foregroundStyle(.primary)
+            }
+
+            Button(action: onAddCalendar) {
+                Label("写入系统日历", systemImage: "calendar.badge.plus")
+                    .font(.caption.weight(.semibold))
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .padding(.top, 2)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            LinearGradient(
+                colors: [tint.opacity(0.20), tint.opacity(0.07)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .stroke(tint.opacity(0.38), lineWidth: 1)
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .accessibilityElement(children: .contain)
     }
 }

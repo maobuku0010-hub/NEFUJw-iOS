@@ -15,9 +15,10 @@ targets:
     info:
       path: NEFUJw/Info.plist
       properties:
-        CFBundleDisplayName: 林大教务
-        CFBundleShortVersionString: "1.4.3"
-        CFBundleVersion: "8"
+        CFBundleDisplayName: "Linda教务"
+        CFBundleName: "Linda教务"
+        CFBundleShortVersionString: "1.5.0"
+        CFBundleVersion: "9"
         LSRequiresIPhoneOS: true
         UILaunchScreen: {}
         UIApplicationSceneManifest:
@@ -38,8 +39,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.nefujw
-        MARKETING_VERSION: "1.4.3"
-        CURRENT_PROJECT_VERSION: "8"
+        MARKETING_VERSION: "1.5.0"
+        CURRENT_PROJECT_VERSION: "9"
         TARGETED_DEVICE_FAMILY: "1,2"
         SWIFT_VERSION: "5.0"
         SWIFT_STRICT_CONCURRENCY: minimal

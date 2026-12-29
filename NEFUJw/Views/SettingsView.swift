@@ -9,6 +9,7 @@ struct SettingsView: View {
     @State private var confirmClearCache = false
     @State private var confirmClearAccounts = false
     @State private var pendingGrabberAgree = false
+    @State private var showUpdateChecker = false
 
     var body: some View {
         NavigationStack {
@@ -26,6 +27,9 @@ struct SettingsView: View {
                 if account.isEmpty {
                     account = model.currentAccount
                 }
+            }
+            .sheet(isPresented: $showUpdateChecker) {
+                UpdateCheckView()
             }
         }
     }
@@ -284,15 +288,29 @@ struct SettingsView: View {
     private var aboutSection: some View {
         Section {
             HStack {
+                Text("应用")
+                Spacer()
+                Text("Linda教务")
+                    .foregroundStyle(.secondary)
+            }
+            HStack {
                 Text("版本")
                 Spacer()
                 Text(appVersion)
                     .foregroundStyle(.secondary)
             }
-            Link("安卓版开源项目（kkkank/NEFUJwApp）", destination: URL(string: "https://github.com/kkkank/NEFUJwApp")!)
-            Link("项目官网", destination: URL(string: "https://kkkank.github.io/NEFUJwApp/")!)
+            Button {
+                showUpdateChecker = true
+            } label: {
+                Label("检查更新", systemImage: "arrow.triangle.2.circlepath")
+            }
+            Link("GitHub 开源仓库", destination: AppUpdateConfig.projectURL)
+            Link("最新版本发布页", destination: AppUpdateConfig.releasesURL)
+            Link("开源许可证（MIT）", destination: AppUpdateConfig.licenseURL)
+            Link("安卓版参考项目（kkkank/NEFUJwApp）", destination: AppUpdateConfig.androidURL)
+            Link("安卓版项目官网", destination: AppUpdateConfig.androidWebsiteURL)
             Link("教务系统（jwxt.nefu.edu.cn）", destination: URL(string: "https://jwxt.nefu.edu.cn")!)
-            Text("本应用通过 WebView 加载教务系统页面并解析 DOM 展示数据，数据来自页面本身；账号信息与教务数据不会上传到第三方服务器。本项目为第三方个人开发，与学校及教务系统官方无关，仅供学习交流。")
+            Text("本应用通过 WebView 加载教务系统页面并解析 DOM 展示数据，数据来自页面本身；账号信息与教务数据不会上传到第三方服务器。检查更新时仅访问 GitHub API 获取公开版本信息，不上传任何个人或教务数据。本项目为第三方个人开发的开源学习交流作品，与学校及教务系统官方无关，仅供学习交流。")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         } header: {
@@ -301,7 +319,9 @@ struct SettingsView: View {
     }
 
     private var appVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""
+        return build.isEmpty ? version : "\(version)（build \(build)）"
     }
 
     // MARK: 操作

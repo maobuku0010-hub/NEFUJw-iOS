@@ -51,8 +51,8 @@ struct DisclaimerView: View {
 
     private let points: [String] = [
         "功能原理：本应用仅通过解析教务系统网页的 DOM 结构展示课表、考试、成绩等信息，所有数据均来自教务系统页面本身的呈现。",
-        "隐私保护：账号密码仅使用系统 Keychain 加密保存在本机（ThisDeviceOnly），不上传、不共享给任何第三方服务器。",
-        "使用性质：本应用为第三方个人开发的学习交流作品，与学校及教务系统官方无关，仅供交流学习，请勿用于商业用途。",
+        "隐私保护：账号密码仅使用系统 Keychain 加密保存在本机（ThisDeviceOnly），不上传、不共享给任何第三方服务器；检查更新时仅访问 GitHub API 获取公开版本信息，不上传任何个人或教务数据。",
+        "使用性质：本应用为第三方个人开发的开源学习交流作品（MIT 许可证），与学校及教务系统官方无关；请遵守学校教务系统使用规定并尊重第三方权利。",
         "风险提示：使用本应用产生的任何后果由使用者自行承担。若不同意上述内容，请不要使用本应用。"
     ]
 
@@ -64,7 +64,7 @@ struct DisclaimerView: View {
                     .foregroundStyle(.tint)
                 Text("免责声明")
                     .font(.largeTitle.bold())
-                Text("欢迎使用林大教务 iOS。在开始使用前，请阅读并同意以下声明：")
+                Text("欢迎使用 Linda教务 iOS。在开始使用前，请阅读并同意以下声明：")
                     .font(.body)
                 VStack(alignment: .leading, spacing: 10) {
                     ForEach(points, id: \.self) { point in
@@ -84,7 +84,7 @@ struct DisclaimerView: View {
                 .buttonStyle(.borderedProminent)
                 .padding(.top, 8)
 
-                Text("本工程灵感与页面结构思路来自安卓版 NEFUJwApp（kkkank/NEFUJwApp），为独立实现。")
+                Text("本工程为开源项目（MIT 许可证），灵感与页面结构思路来自安卓版 NEFUJwApp（kkkank/NEFUJwApp）。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .padding(.top, 8)

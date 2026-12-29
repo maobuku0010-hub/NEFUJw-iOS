@@ -21,11 +21,15 @@ enum TimetableSheet: Identifiable {
 struct TimetableView: View {
     @EnvironmentObject private var model: AppModel
     @State private var sheet: TimetableSheet?
+    @State private var displayMode: TimetableDisplayMode = .week
+    @State private var monthCursor = Date()
+    @State private var yearCursor = Date()
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
                 filterBar
+                modeBar
                 notices
                 content
             }
@@ -111,24 +115,26 @@ struct TimetableView: View {
                     }
                 }
 
-                weekMenu
+                if displayMode == .week {
+                    weekMenu
 
-                if model.homeTerm.isEmpty || model.ttTerm == model.homeTerm {
-                    Button {
-                        model.goToCurrentWeek()
-                    } label: {
-                        Text("本周")
-                            .font(.subheadline)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
-                            .background(
-                                model.currentWeek == model.realWeek
-                                    ? Color.accentColor.opacity(0.18)
-                                    : Color.gray.opacity(0.14)
-                            )
-                            .clipShape(Capsule())
+                    if model.homeTerm.isEmpty || model.ttTerm == model.homeTerm {
+                        Button {
+                            model.goToCurrentWeek()
+                        } label: {
+                            Text("本周")
+                                .font(.subheadline)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 6)
+                                .background(
+                                    model.currentWeek == model.realWeek
+                                        ? Color.accentColor.opacity(0.18)
+                                        : Color.gray.opacity(0.14)
+                                )
+                                .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
 
                 if model.timetableLoading {
@@ -138,6 +144,39 @@ struct TimetableView: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
+        }
+    }
+
+    private var modeBar: some View {
+        VStack(spacing: 4) {
+            Picker(
+                "课表视图",
+                selection: Binding(
+                    get: { displayMode },
+                    set: { setDisplayMode($0) }
+                )
+            ) {
+                ForEach(TimetableDisplayMode.allCases) { mode in
+                    Text(mode.title).tag(mode)
+                }
+            }
+            .pickerStyle(.segmented)
+
+            Text(modeHint)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+    }
+
+    private var modeHint: String {
+        switch displayMode {
+        case .week: return "左右滑动课表可切换周次"
+        case .month: return "点日期可打开该周课表；下方列出本月全部课节"
+        case .year: return "点月份查看该月课节"
+        case .progress: return "按当前时间统计已完成节次；考试不计入课程进度"
         }
     }
 
@@ -209,8 +248,23 @@ struct TimetableView: View {
                 }
                 .refreshable { await reload() }
             } else {
-                TimetableGridView(onRefresh: { await reload() }) { course in
-                    sheet = .detail(course)
+                switch displayMode {
+                case .week:
+                    TimetableGridView(onRefresh: { await reload() }) { course in
+                        sheet = .detail(course)
+                    }
+                case .month:
+                    TimetableMonthView(
+                        month: $monthCursor,
+                        onSelectDate: { date in openWeek(for: date) },
+                        onCourseTap: { course in sheet = .detail(course) }
+                    )
+                case .year:
+                    TimetableYearView(year: $yearCursor) { date in
+                        openMonth(date)
+                    }
+                case .progress:
+                    TimetableProgressView()
                 }
             }
         } else if model.timetableLoading {
@@ -262,6 +316,51 @@ struct TimetableView: View {
             campus: model.ttCampus.isEmpty ? nil : model.ttCampus
         )
     }
+
+    private var referenceDate: Date {
+        model.dates(forWeek: model.currentWeek).first ?? Date()
+    }
+
+    private func startOfMonth(_ date: Date) -> Date {
+        let components = Calendar.current.dateComponents([.year, .month], from: date)
+        return Calendar.current.date(from: components) ?? date
+    }
+
+    private func setDisplayMode(_ newMode: TimetableDisplayMode) {
+        let oldMode = displayMode
+        guard oldMode != newMode else { return }
+
+        if newMode == .month {
+            if oldMode == .week || oldMode == .progress {
+                monthCursor = startOfMonth(referenceDate)
+            } else if oldMode == .year {
+                let year = Calendar.current.component(.year, from: yearCursor)
+                let month = Calendar.current.component(.month, from: monthCursor)
+                monthCursor = Calendar.current.date(
+                    from: DateComponents(year: year, month: month, day: 1)
+                ) ?? startOfMonth(yearCursor)
+            }
+        } else if newMode == .year {
+            if oldMode == .month {
+                yearCursor = monthCursor
+            } else if oldMode == .week || oldMode == .progress {
+                yearCursor = referenceDate
+            }
+        }
+
+        displayMode = newMode
+    }
+
+    private func openWeek(for date: Date) {
+        guard let week = model.timetableWeek(containing: date) else { return }
+        model.selectWeek(week)
+        displayMode = .week
+    }
+
+    private func openMonth(_ date: Date) {
+        monthCursor = startOfMonth(date)
+        displayMode = .month
+    }
 }
 
 // MARK: - 周视图网格
@@ -302,6 +401,20 @@ struct TimetableGridView: View {
                 }
             }
             .refreshable { await onRefresh() }
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 30)
+                    .onEnded { value in
+                        let horizontal = value.translation.width
+                        let vertical = value.translation.height
+                        guard abs(horizontal) > 48, abs(horizontal) > abs(vertical) * 1.4 else { return }
+                        let target = model.currentWeek + (horizontal < 0 ? 1 : -1)
+                        let clamped = min(max(target, 1), max(model.maxWeek, 1))
+                        guard clamped != model.currentWeek else { return }
+                        withAnimation(.easeInOut(duration: 0.18)) {
+                            model.selectWeek(clamped)
+                        }
+                    }
+            )
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

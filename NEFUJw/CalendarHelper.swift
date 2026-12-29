@@ -247,7 +247,7 @@ enum CalendarHelper {
         let store = EKEventStore()
         let granted = await requestAccess(store)
         guard granted else {
-            return AddResult(ok: false, message: "没有日历权限，请在系统设置中允许“林大教务”访问日历")
+                return AddResult(ok: false, message: "没有日历权限，请在系统设置中允许“Linda教务”访问日历")
         }
         let calendar = store.defaultCalendarForNewEvents
             ?? store.calendars(for: .event).first(where: { $0.allowsContentModifications })
