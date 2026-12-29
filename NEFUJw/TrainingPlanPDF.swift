@@ -377,11 +377,9 @@ private struct PDFKitView: UIViewRepresentable {
 struct TrainingPlanPDFPreviewScreen: View {
     @Environment(\.dismiss) private var dismiss
     let url: URL
-    var allowsSharing: Bool = true
 
-    init(url: URL, allowsSharing: Bool = true) {
+    init(url: URL) {
         self.url = url
-        self.allowsSharing = allowsSharing
     }
 
     var body: some View {
@@ -394,13 +392,11 @@ struct TrainingPlanPDFPreviewScreen: View {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("关闭") { dismiss() }
                     }
-                    if allowsSharing {
-                        ToolbarItem(placement: .primaryAction) {
-                            ShareLink(item: url) {
-                                Image(systemName: "square.and.arrow.up")
-                            }
-                            .accessibilityLabel("下载或分享 PDF")
+                    ToolbarItem(placement: .primaryAction) {
+                        ShareLink(item: url) {
+                            Image(systemName: "square.and.arrow.up")
                         }
+                        .accessibilityLabel("导出或分享 PDF")
                     }
                 }
         }

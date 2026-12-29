@@ -90,7 +90,7 @@ final class OfficialPlanPreviewModel: ObservableObject {
         }
     }
 
-    /// 官方预览接口返回 PDF；系统页面本身不提供下载入口，因此只保存为本地预览文件。
+    /// 官方预览接口返回 PDF；保存为本地文件后可原生预览，并支持导出/分享。
     func previewURL(for plan: OfficialPlanItem, app: AppModel) async -> URL? {
         pdfError = nil
         if let cached = pdfCache[plan.id], FileManager.default.fileExists(atPath: cached.path) {
@@ -225,7 +225,7 @@ struct OfficialPlanPreviewView: View {
             await model.load(app: app)
         }
         .sheet(item: $preview) { request in
-            TrainingPlanPDFPreviewScreen(url: request.url, allowsSharing: false)
+            TrainingPlanPDFPreviewScreen(url: request.url)
         }
     }
 
@@ -237,7 +237,7 @@ struct OfficialPlanPreviewView: View {
                 Text("教务系统 · 培养方案预览")
                     .font(.headline)
             }
-            Text("官方培养方案 PDF 列表，按当前上课年级与院系筛选。教务系统仅提供在线预览，本页同样不提供下载。")
+            Text("官方培养方案 PDF 列表，按当前上课年级与院系筛选。打开后可在预览页导出或分享 PDF。")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
