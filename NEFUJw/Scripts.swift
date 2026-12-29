@@ -1312,19 +1312,25 @@ enum Scripts {
         var opt=null;
         try{ opt=w.qz_option; }catch(e){}
         if(!opt||!Array.isArray(opt.data)) return JSON.stringify({error:'noresult'});
-        function cleanTeachers(html){
+        function cleanHtmlText(html){
           var wrap=document.createElement('div');
           wrap.innerHTML=html||'';
           var links=wrap.querySelectorAll('a');
           if(links.length){
             var names=[];
             for(var i=0;i<links.length;i++){
-              var t=(links[i].textContent||'').replace(/\s+/g,' ').trim();
+              var t=(links[i].textContent||links[i].getAttribute('title')||'')
+                .replace(/\s*\[[^\]]*\]\s*$/,'')
+                .replace(/\s+/g,' ')
+                .trim();
               if(t) names.push(t);
             }
             if(names.length) return names.join('、');
           }
-          return (wrap.textContent||'').replace(/\s+/g,' ').trim();
+          return (wrap.textContent||'')
+            .replace(/\s*\[[^\]]*\]\s*$/,'')
+            .replace(/\s+/g,' ')
+            .trim();
         }
         var raw=opt.data, rows=[];
         for(var i=0;i<raw.length;i++){
@@ -1338,10 +1344,10 @@ enum Scripts {
             ind:String(r.ind!==undefined?r.ind:(r.C_Select||'')),
             kcmc:String(r.Kcmc||r.kcmc||''),
             ktmc:String(r.bjmc||r.ktmc||''),
-            jg0101mc:cleanTeachers(r.Jsxm||r.jg0101mc||''),
+            jg0101mc:cleanHtmlText(r.Jsxm||r.jg0101mc||''),
             Jsdw:String(r.Jsdw||''),
             KCSJ:kcsj,
-            jx0601mc:String(r.jsmc||r.jx0601mc||''),
+            jx0601mc:cleanHtmlText(r.jsmc||r.jx0601mc||''),
             KKZC:String(r.KKZC||''),
             SJBZ:String(r.SJBZMC||r.SJBZ||''),
             fzmc:String(r.fzm||r.fzmc||''),
