@@ -32,7 +32,13 @@ struct GradeView: View {
                     }
                 }
             }
-            .task { await model.autoRefreshGradeIfNeeded() }
+            .task {
+                if model.gradeTerm.isEmpty {
+                    let term = model.homeTerm.isEmpty ? model.ttTerm : model.homeTerm
+                    if !term.isEmpty { model.gradeTerm = term }
+                }
+                await model.autoRefreshGradeIfNeeded()
+            }
             .sheet(item: $detailRequest) { request in
                 GradeDetailSheet(request: request)
             }
@@ -58,7 +64,7 @@ struct GradeView: View {
 
                 OptionMenu(
                     title: "考试性质",
-                    options: model.grade?.kinds ?? [],
+                    options: (model.grade?.kinds ?? []).withAll("全部"),
                     selected: model.gradeKind,
                     disabled: model.gradeLoading
                 ) { value in

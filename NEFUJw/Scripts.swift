@@ -219,7 +219,8 @@ enum Scripts {
       var cfg=__CONFIG__;
       var MAX_PAGES=60;
       var state={done:false,complete:false,aborted:false,rows:[],cacheRows:[],domRows:[],count:0,stats:null,responses:0,
-                 seen:{},seenCache:{},seenDom:{},lastClick:0,guard:null,tableId:'',pages:0};
+                 seen:{},seenCache:{},seenDom:{},lastClick:0,guard:null,tableId:'',pages:0,
+                 accept:false,queryMatch:null,emptyResult:false};
       window.__qz=state;
       function resolveTableId(){
         if(cfg.tableId) return cfg.tableId;
@@ -292,12 +293,13 @@ enum Scripts {
       }
       function collectPage(){
         state.pages++;
-        captureCache(); captureDom();
-        if(!state.count) state.count=readCount();
+        if(!state.emptyResult){ captureCache(); captureDom(); }
+        if(!state.count&&!state.emptyResult) state.count=readCount();
         advance();
       }
       function advance(){
         if(state.done) return;
+        if(state.emptyResult){ finish(true); return; }
         var total=state.count||readCount();
         var got=cfg.cols ? state.domRows.length : Math.max(state.rows.length,state.cacheRows.length,state.domRows.length);
         if(total>0&&got>=total){ finish(true); return; }
@@ -318,6 +320,8 @@ enum Scripts {
           var x=this;
           x.addEventListener('load',function(){
             if(x.__qzUrl.indexOf(cfg.urlKey)<0) return;
+            if(!state.accept) return;
+            if(state.queryMatch && !urlMatches(state.queryMatch,x.__qzUrl)) return;
             var d=null;
             try{ d=JSON.parse(x.responseText); }catch(e){ return; }
             if(!d||typeof d!=='object') return;
@@ -325,8 +329,9 @@ enum Scripts {
             var arr=Array.isArray(d)?d:(Array.isArray(d.data)?d.data:null);
             if(arr&&cfg.idKey&&arr.length&&typeof arr[0]==='object'&&!(cfg.idKey in arr[0])) return;
             if(arr) mergeRows(arr,state.seen,state.rows);
+            if(arr&&arr.length===0&&d.count!=null&&!isNaN(Number(d.count))&&Number(d.count)===0) state.emptyResult=true;
             if(d.count!=null&&!isNaN(Number(d.count))) state.count=Math.max(state.count,Number(d.count));
-            if(!state.count) state.count=readCount();
+            if(!state.count&&!state.emptyResult) state.count=readCount();
             if(d.pjxfjd!=null||d.jqpjf!=null||!state.stats) state.stats=d;
             if(state.guard) clearTimeout(state.guard);
             setTimeout(collectPage,200);
@@ -334,10 +339,27 @@ enum Scripts {
           return os.apply(this,arguments);
         };
       }
+      function urlMatches(m,raw){
+        if(!m) return true;
+        try{
+          var u=new URL(String(raw||''),location.href);
+          for(var k in m){
+            if(!Object.prototype.hasOwnProperty.call(m,k)) continue;
+            var actual=u.searchParams.get(k);
+            var expected=String(m[k]);
+            if(actual===null){
+              if(expected!=='') return false;
+              continue;
+            }
+            if(actual!==expected) return false;
+          }
+          return true;
+        }catch(e){ return false; }
+      }
       hookXhr();
       try{
         __QUERY__
-        if(cfg.noQuery) setTimeout(collectPage,200);
+        if(cfg.noQuery){ state.accept=true; setTimeout(collectPage,200); }
       }catch(e){ finish(false); }
       return 'started';
     })()
@@ -355,24 +377,32 @@ enum Scripts {
         let query = #"""
         (function(){
           var tries=0;
-          function later(){ if(tries++<40) setTimeout(start,150); else finish(false); }
+          function later(){ if(tries++<80) setTimeout(start,150); else finish(false); }
+          function hasOpt(el,v){
+            if(!el) return false;
+            for(var i=0;i<el.options.length;i++){ if(el.options[i].value===v) return true; }
+            return false;
+          }
           function start(){
             var sel=document.querySelector('#xnxqid');
             var sel2=document.querySelector('#xqlb');
-            function hasOpt(el,v){
-              if(!el||!v) return false;
-              for(var i=0;i<el.options.length;i++){ if(el.options[i].value===v) return true; }
-              return false;
-            }
+            if(!window.reloadTable||!window.layui||!window.layui.table||!window.layui.form){ later(); return; }
+            var opts=null;
+            try{ opts=window.layui.table.getOptions('dataTable'); }catch(e){}
+            if(!opts){ later(); return; }
             var term='__TERM__';
             var cat='__CAT__';
             if(term && !hasOpt(sel,term)) term='';
-            if(term && sel) sel.value=term;
             if(!term&&sel) term=sel.value;
+            if(!term){ later(); return; }
+            if(sel) sel.value=term;
             if(cat && !hasOpt(sel2,cat)) cat='';
-            if(cat && sel2) sel2.value=cat;
-            if(!cat&&sel2) cat=sel2.value;
-            if(!window.reloadTable||!sel){ later(); return; }
+            if(sel2){
+              if(!hasOpt(sel2,cat)) cat=(sel2.value||'');
+              sel2.value=cat;
+            }
+            window.__qz.accept=true;
+            window.__qz.queryMatch={xnxqid:term,xqlb:cat};
             try{
               window.reloadTable({tableId:'dataTable',searchId:'dataSearch',url:'/jsxsd/xsks/xsksap_list',curr:1,params:{xnxqid:term,xqlb:cat}});
             }catch(e){ later(); }
@@ -415,7 +445,9 @@ enum Scripts {
       }
       var qz=window.__qz;
       if(qz){ out.complete=!!qz.complete; out.pages=qz.pages; out.total=qz.count; }
-      if(qz&&qz.domRows&&qz.domRows.length){
+      if(qz&&qz.emptyResult){
+        out.rows=[];
+      }else if(qz&&qz.domRows&&qz.domRows.length){
         out.rows=qz.domRows.slice();
       }else if(target){
         var rows=target.querySelectorAll('tbody tr');
@@ -429,7 +461,7 @@ enum Scripts {
           out.rows.push(row);
         }
       }
-      if(out.rows.length===0){
+      if(out.rows.length===0&&!(qz&&qz.emptyResult)){
         var none=document.querySelector('.layui-none, .layui-table-empty');
         if(none){
           out.diag=(none.textContent||'').replace(/\s+/g,' ').trim().slice(0,100);
@@ -447,28 +479,42 @@ enum Scripts {
     static func gradeTrigger(term: String?, kind: String?) -> String {
         let query = #"""
         (function(){
-          var sel=document.querySelector('#xnxqid');
-          var sel2=document.querySelector('#ksxz');
-          var term='__TERM__', kind='__KIND__';
-          var hasRows=document.querySelectorAll('table tbody tr').length>1;
+          var tries=0;
+          function later(){ if(tries++<80) setTimeout(start,150); else finish(false); }
           function hasOpt(el,v){
-            if(!el||!v) return false;
+            if(!el) return false;
             for(var i=0;i<el.options.length;i++){ if(el.options[i].value===v) return true; }
             return false;
           }
-          function setSel(el,v){
-            if(!el||!v||!hasOpt(el,v)) return;
-            el.value=v;
-            try{ el.dispatchEvent(new Event('change',{bubbles:true})); }catch(e){}
-            try{ if(el.onchange) el.onchange(); }catch(e){}
+          function start(){
+            var sel=document.querySelector('#xnxqid');
+            var sel2=document.querySelector('#ksxz');
+            if(!window.reloadTable||!window.layui||!window.layui.table||!window.layui.form){ later(); return; }
+            var opts=null;
+            try{ opts=window.layui.table.getOptions('dataTable'); }catch(e){}
+            if(!opts){ later(); return; }
+            var term='__TERM__', kind='__KIND__';
+            if(term && !hasOpt(sel,term)) term='';
+            if(!term&&sel) term=sel.value;
+            if(!term){ later(); return; }
+            if(sel) sel.value=term;
+            if(sel2){
+              if(!hasOpt(sel2,kind)) kind=(sel2.value||'');
+              sel2.value=kind;
+            }
+            window.__qz.accept=true;
+            window.__qz.queryMatch={xnxqid:term,ksxz:kind};
+            try{
+              window.reloadTable({tableId:'dataTable',searchId:'search',curr:1,params:{xnxqid:term,ksxz:kind}});
+            }catch(e){ later(); }
           }
-          if(!hasRows){ setSel(sel,term); setSel(sel2,kind); }
+          start();
         })()
         """#
             .replacingOccurrences(of: "__TERM__", with: jsQuote(term ?? ""))
             .replacingOccurrences(of: "__KIND__", with: jsQuote(kind ?? ""))
         return paginationCollectorJs(
-            config: "{urlKey:'',idKey:'cj0703id',noQuery:true}",
+            config: "{urlKey:'xsgccj_list',tableId:'dataTable',idKey:'cj0703id'}",
             query: query
         )
     }
@@ -511,7 +557,9 @@ enum Scripts {
       }
       var qz=window.__qz;
       if(qz){ out.complete=!!qz.complete; out.pages=qz.pages; out.total=qz.count; }
-      if(qz&&qz.cacheRows&&qz.cacheRows.length){
+      if(qz&&qz.emptyResult){
+        out.items=[];
+      }else if(qz&&qz.cacheRows&&qz.cacheRows.length){
         pushItems(qz.cacheRows);
       }else{
         var docs=[{w:window,d:document}];
@@ -571,22 +619,6 @@ enum Scripts {
     // MARK: - 课程成绩查询
 
     static func courseScoreTrigger(filters: CourseScoreFilters) -> String {
-        var fallback = #"""
-        function setSel(s,v){ var e=document.querySelector(s); if(e) e.value=v; }
-        setSel('#zytype','__ZYTYPE__'); setSel('#kksj','__KKSJ__');
-        setSel('#kcxz','__KCXZ__'); setSel('#kcsx','__KCSX__'); setSel('#xsfs','__XSFS__');
-        var kc=document.querySelector('#kcmc'); if(kc) kc.value='__KCMC__';
-        """#
-        fallback = fallback
-            .replacingOccurrences(of: "__ZYTYPE__", with: jsQuote(filters.zytype))
-            .replacingOccurrences(of: "__KKSJ__", with: jsQuote(filters.kksj))
-            .replacingOccurrences(of: "__KCXZ__", with: jsQuote(filters.kcxz))
-            .replacingOccurrences(of: "__KCSX__", with: jsQuote(filters.kcsx))
-            .replacingOccurrences(of: "__XSFS__", with: jsQuote(filters.xsfs))
-            .replacingOccurrences(of: "__KCMC__", with: jsQuote(filters.kcmc))
-        let ready = #"""
-        if(c){ for(var id in c){ var a=c[id]; if(a&&a.length&&a[0]&&('kc_mc' in a[0])){ ready=true; break; } } }
-        """#
         let values: [(String, String)] = [
             ("zytype", filters.zytype),
             ("kksj", filters.kksj),
@@ -595,12 +627,30 @@ enum Scripts {
             ("xsfs", filters.xsfs),
             ("kcmc", filters.kcmc)
         ]
-        let query = layuiQueryJs(
-            values: values,
-            fallbackSetters: fallback,
-            buttonFilter: "formSearch",
-            readyJs: ready
-        )
+        let query = #"""
+        (function(){
+          var tries=0;
+          function later(){ if(tries++<80) setTimeout(start,150); else finish(false); }
+          function start(){
+            if(!window.reloadTable||!window.layui||!window.layui.table||!window.layui.form){ later(); return; }
+            var opts=null;
+            try{ opts=window.layui.table.getOptions('cjcx_table'); }catch(e){}
+            if(!opts){ later(); return; }
+            var values=__VALUES__;
+            for(var k in values){
+              var el=document.getElementById(k);
+              if(el) el.value=values[k];
+            }
+            window.__qz.accept=true;
+            window.__qz.queryMatch=values;
+            try{
+              window.reloadTable({tableId:'cjcx_table',searchId:'dataSearch',url:'/jsxsd/kscj/cjcx_list?xs0101id=',curr:1,params:values});
+            }catch(e){ later(); }
+          }
+          start();
+        })()
+        """#
+            .replacingOccurrences(of: "__VALUES__", with: jsObject(values))
         return paginationCollectorJs(
             config: "{urlKey:'cjcx_list',tableId:'cjcx_table'}",
             query: query
@@ -643,7 +693,9 @@ enum Scripts {
       out.headers=['开课学期','课程编号','课程名称','开课单位','成绩','成绩标识','学分','总学时','绩点','补重学期','考核方式','考试性质','课程属性','课程性质','通选课类别'];
 
       var arr=(qz&&qz.rows&&qz.rows.length)?qz.rows:((d&&Array.isArray(d.data)&&d.data.length)?d.data:null);
-      if(!arr){
+      if(qz&&qz.emptyResult){
+        arr=[];
+      }else if(!arr){
         try{
           var c=window.layui&&window.layui.table&&window.layui.table.cache;
           if(c){ for(var id in c){
@@ -653,7 +705,7 @@ enum Scripts {
         }catch(e){}
       }
       if(!arr||!arr.length){
-        out.error=(st.code!=null&&st.code!=0&&st.msg)?clean(st.msg):'暂无成绩记录';
+        out.error=(st.code!=null&&st.code!=0&&st.msg)?clean(st.msg):'';
         return JSON.stringify(out);
       }
       for(var i=0;i<arr.length;i++){
@@ -673,19 +725,34 @@ enum Scripts {
     // MARK: - 培养方案
 
     static func trainingPlanTrigger(filters: TrainingPlanFilters) -> String {
-        var fallback = #"""
-        var sel=document.querySelector('#kkxq'); if(sel) sel.value='__KKXQ__';
-        var inp=document.querySelector('#kcxx'); if(inp) inp.value='__KCXX__';
+        let values: [(String, String)] = [
+            ("kkxq", filters.kkxq),
+            ("kcxx", filters.kcxx)
+        ]
+        let query = #"""
+        (function(){
+          var tries=0;
+          function later(){ if(tries++<80) setTimeout(start,150); else finish(false); }
+          function start(){
+            if(!window.reloadTable||!window.layui||!window.layui.table||!window.layui.form){ later(); return; }
+            var opts=null;
+            try{ opts=window.layui.table.getOptions('dataTable'); }catch(e){}
+            if(!opts){ later(); return; }
+            var values=__VALUES__;
+            for(var k in values){
+              var el=document.getElementById(k);
+              if(el) el.value=values[k];
+            }
+            window.__qz.accept=true;
+            window.__qz.queryMatch=values;
+            try{
+              window.reloadTable({tableId:'dataTable',searchId:'search',curr:1,params:values});
+            }catch(e){ later(); }
+          }
+          start();
+        })()
         """#
-        fallback = fallback
-            .replacingOccurrences(of: "__KKXQ__", with: jsQuote(filters.kkxq))
-            .replacingOccurrences(of: "__KCXX__", with: jsQuote(filters.kcxx))
-        let query = layuiQueryJs(
-            values: [("kkxq", filters.kkxq), ("kcxx", filters.kcxx)],
-            fallbackSetters: fallback,
-            buttonFilter: "formDemo",
-            readyJs: "ready=!!(c&&c['dataTable']);"
-        )
+            .replacingOccurrences(of: "__VALUES__", with: jsObject(values))
         return paginationCollectorJs(
             config: "{urlKey:'pyfa_query',tableId:'dataTable'}",
             query: query
@@ -709,17 +776,22 @@ enum Scripts {
       if(qz){ out.complete=!!qz.complete; out.pages=qz.pages; out.total=qz.count; }
       var d=(qz&&qz.stats)||{};
       var arr=null;
-      if(qz&&qz.rows&&qz.rows.length) arr=qz.rows;
-      else if(d&&d.data&&d.data.length) arr=d.data;
-      else if(d&&Array.isArray(d)&&d.length) arr=d;
-      if(!arr){
+      if(qz&&qz.emptyResult){
+        arr=[];
+      }else{
+        if(qz&&qz.rows&&qz.rows.length) arr=qz.rows;
+        else if(d&&d.data&&d.data.length) arr=d.data;
+        else if(d&&Array.isArray(d)&&d.length) arr=d;
+      }
+      if(!arr&&!(qz&&qz.emptyResult)){
         try{
           var c=window.layui&&window.layui.table&&window.layui.table.cache;
           if(c&&c['dataTable']&&c['dataTable'].length) arr=c['dataTable'];
         }catch(e){}
       }
       if(!arr||!arr.length){
-        out.error=(d&&d.msg)?clean(d.msg):'暂无培养方案课程';
+        var code=d&&d.code;
+        out.error=(code!=null&&code!==0&&code!=='0'&&d.msg)?clean(d.msg):'';
         return JSON.stringify(out);
       }
       out.headers=['开课学期','课程编号','课程名称','开课单位','学分','总学时','考核方式','课程性质','课程属性','考试'];
@@ -848,6 +920,10 @@ enum Scripts {
             return text
         }
         return "\"\""
+    }
+
+    private static func jsObject(_ values: [(String, String)]) -> String {
+        "{" + values.map { "\($0.0):\(jsonString($0.1))" }.joined(separator: ",") + "}"
     }
 
     /// 生成带引号的 JS / JSON 字符串字面量，供原生侧拼装注入脚本。

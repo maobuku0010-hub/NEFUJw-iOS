@@ -23,10 +23,20 @@ extension AppModel {
         examLoginExpired = false
         defer { examLoading = false }
 
-        if let term { examTerm = term }
-        if let category { examCategory = category }
+        let fallbackTerm = homeTerm.isEmpty ? ttTerm : homeTerm
+        let resolvedTerm: String
+        if let term, !term.isEmpty {
+            resolvedTerm = term
+        } else if !examTerm.isEmpty {
+            resolvedTerm = examTerm
+        } else {
+            resolvedTerm = fallbackTerm
+        }
+        let resolvedCategory = category ?? examCategory
+        if !resolvedTerm.isEmpty { examTerm = resolvedTerm }
+        examCategory = resolvedCategory
 
-        let trigger = Scripts.examTrigger(term: term, category: category)
+        let trigger = Scripts.examTrigger(term: resolvedTerm, category: resolvedCategory)
         let maxAttempts = retryOnTimeout ? 2 : 1
         var parsed: ExamData?
         var rawJSON: String?

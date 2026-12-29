@@ -45,6 +45,12 @@ extension AppModel {
             }
             return
         }
+        if !data.complete, data.rows.isEmpty {
+            if courseScore == nil || !silent {
+                courseScoreError = "课程成绩采集未完成，请稍后重试"
+            }
+            return
+        }
         if !data.complete, courseScore != nil {
             return
         }
@@ -101,6 +107,12 @@ extension AppModel {
         if !data.error.isEmpty, data.rows.isEmpty {
             if trainingPlan == nil || !silent {
                 trainingPlanError = data.error
+            }
+            return
+        }
+        if !data.complete, data.rows.isEmpty {
+            if trainingPlan == nil || !silent {
+                trainingPlanError = "培养方案采集未完成，请稍后重试"
             }
             return
         }

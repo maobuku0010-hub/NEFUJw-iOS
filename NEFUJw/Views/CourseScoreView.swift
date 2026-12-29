@@ -55,35 +55,35 @@ struct CourseScoreView: View {
                         options: model.courseScore?.zytypes ?? [],
                         selected: filters.zytype,
                         disabled: model.courseScoreLoading
-                    ) { filters.zytype = $0 }
+                    ) { value in applyChange { $0.zytype = value } }
 
                     OptionMenu(
                         title: "开课时间",
-                        options: model.courseScore?.terms ?? [],
+                        options: (model.courseScore?.terms ?? []).withAll("全部学期"),
                         selected: filters.kksj,
                         disabled: model.courseScoreLoading
-                    ) { filters.kksj = $0 }
+                    ) { value in applyChange { $0.kksj = value } }
 
                     OptionMenu(
                         title: "课程性质",
-                        options: model.courseScore?.kcxzs ?? [],
+                        options: (model.courseScore?.kcxzs ?? []).withAll("全部"),
                         selected: filters.kcxz,
                         disabled: model.courseScoreLoading
-                    ) { filters.kcxz = $0 }
+                    ) { value in applyChange { $0.kcxz = value } }
 
                     OptionMenu(
                         title: "课程属性",
-                        options: model.courseScore?.kcsxs ?? [],
+                        options: (model.courseScore?.kcsxs ?? []).withAll("全部"),
                         selected: filters.kcsx,
                         disabled: model.courseScoreLoading
-                    ) { filters.kcsx = $0 }
+                    ) { value in applyChange { $0.kcsx = value } }
 
                     OptionMenu(
                         title: "显示方式",
                         options: model.courseScore?.xsfs ?? [],
                         selected: filters.xsfs,
                         disabled: model.courseScoreLoading
-                    ) { filters.xsfs = $0 }
+                    ) { value in applyChange { $0.xsfs = value } }
                 }
                 .padding(.horizontal, 12)
             }
@@ -93,6 +93,9 @@ struct CourseScoreView: View {
                     .textFieldStyle(.roundedBorder)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
+                    .onSubmit {
+                        Task { @MainActor in await query() }
+                    }
                 Button {
                     Task { @MainActor in await query() }
                 } label: {
@@ -219,6 +222,13 @@ struct CourseScoreView: View {
 
     private func query() async {
         await model.applyCourseScoreFilters(filters)
+    }
+
+    private func applyChange(_ change: (inout CourseScoreFilters) -> Void) {
+        var next = filters
+        change(&next)
+        filters = next
+        Task { @MainActor in await model.applyCourseScoreFilters(next) }
     }
 
     private func refresh() async {

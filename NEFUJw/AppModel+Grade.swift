@@ -17,10 +17,20 @@ extension AppModel {
         gradeLoginExpired = false
         defer { gradeLoading = false }
 
-        if let term { gradeTerm = term }
-        if let kind { gradeKind = kind }
+        let fallbackTerm = homeTerm.isEmpty ? ttTerm : homeTerm
+        let resolvedTerm: String
+        if let term, !term.isEmpty {
+            resolvedTerm = term
+        } else if !gradeTerm.isEmpty {
+            resolvedTerm = gradeTerm
+        } else {
+            resolvedTerm = fallbackTerm
+        }
+        let resolvedKind = kind ?? gradeKind
+        if !resolvedTerm.isEmpty { gradeTerm = resolvedTerm }
+        gradeKind = resolvedKind
 
-        let trigger = Scripts.gradeTrigger(term: term, kind: kind)
+        let trigger = Scripts.gradeTrigger(term: resolvedTerm, kind: resolvedKind)
         var parsed: GradeData?
         var rawJSON: String?
 

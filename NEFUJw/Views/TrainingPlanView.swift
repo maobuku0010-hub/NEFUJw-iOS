@@ -6,6 +6,8 @@ struct TrainingPlanView: View {
     @EnvironmentObject private var model: AppModel
     @State private var filters = TrainingPlanFilters()
     @State private var initialized = false
+    @State private var pdfURL: URL?
+    @State private var pdfPreview: TrainingPlanPDFPreviewRequest?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -36,6 +38,16 @@ struct TrainingPlanView: View {
             }
             await model.autoRefreshTrainingPlanIfNeeded()
         }
+        .task(id: model.trainingPlan?.rows) {
+            guard let data = model.trainingPlan, data.complete, !data.rows.isEmpty else {
+                pdfURL = nil
+                return
+            }
+            pdfURL = try? TrainingPlanPDFRenderer.writeFile(data: data)
+        }
+        .sheet(item: $pdfPreview) { request in
+            TrainingPlanPDFPreviewScreen(url: request.url)
+        }
     }
 
     private var filterArea: some View {
@@ -43,10 +55,15 @@ struct TrainingPlanView: View {
             HStack {
                 OptionMenu(
                     title: "开课学期",
-                    options: model.trainingPlan?.terms ?? [],
+                    options: (model.trainingPlan?.terms ?? []).withAll("全部学期"),
                     selected: filters.kkxq,
                     disabled: model.trainingPlanLoading
-                ) { filters.kkxq = $0 }
+                ) { value in
+                    var next = filters
+                    next.kkxq = value
+                    filters = next
+                    Task { @MainActor in await model.applyTrainingPlanFilters(next) }
+                }
                 Spacer()
             }
             .padding(.horizontal, 12)
@@ -56,6 +73,9 @@ struct TrainingPlanView: View {
                     .textFieldStyle(.roundedBorder)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
+                    .onSubmit {
+                        Task { @MainActor in await query() }
+                    }
                 Button {
                     Task { @MainActor in await query() }
                 } label: {
@@ -112,6 +132,9 @@ struct TrainingPlanView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     summary(data)
+                    if !data.rows.isEmpty, data.complete {
+                        exportCard
+                    }
                     if data.rows.isEmpty {
                         EmptyState(
                             "暂无培养方案课程",
@@ -161,6 +184,59 @@ struct TrainingPlanView: View {
             StatCardView(label: "总学时", value: "\(data.totalHours)")
             StatCardView(label: "必修课程", value: "\(required)")
         }
+    }
+
+    private var exportCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "doc.richtext")
+                    .foregroundStyle(.tint)
+                Text("培养方案预览与下载")
+                    .font(.headline)
+            }
+
+            Text("以当前列表生成 PDF，可先预览，再通过分享保存到“文件”。")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            HStack(spacing: 8) {
+                Button {
+                    if let pdfURL {
+                        pdfPreview = TrainingPlanPDFPreviewRequest(url: pdfURL)
+                    }
+                } label: {
+                    Label("预览 PDF", systemImage: "doc.text.magnifyingglass")
+                }
+                .buttonStyle(.bordered)
+                .disabled(pdfURL == nil)
+
+                if let pdfURL {
+                    ShareLink(item: pdfURL) {
+                        Label("下载 PDF", systemImage: "square.and.arrow.down")
+                    }
+                    .buttonStyle(.borderedProminent)
+                } else {
+                    Button {} label: {
+                        Label("下载 PDF", systemImage: "square.and.arrow.down")
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(true)
+                }
+            }
+
+            NavigationLink {
+                WebToolView(
+                    title: "网页版培养方案",
+                    path: WebSession.trainingPlanPath,
+                    autoLandscape: true
+                )
+            } label: {
+                Label("在网页版教务系统中查看", systemImage: "safari")
+                    .font(.subheadline)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cardBackground()
     }
 
     private func requiredCount(_ data: TrainingPlanData) -> Int {

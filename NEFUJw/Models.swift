@@ -420,6 +420,14 @@ extension Array {
     }
 }
 
+extension Array where Element == TermOption {
+    /// 补充“全部”选项：教务页面常用空值表示不限，但下拉解析会丢弃空值。
+    func withAll(_ title: String = "全部") -> [TermOption] {
+        if contains(where: { $0.value.isEmpty }) { return self }
+        return [TermOption(value: "", label: title)] + self
+    }
+}
+
 extension String {
     var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
 }

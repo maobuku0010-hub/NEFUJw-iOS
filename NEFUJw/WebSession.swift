@@ -123,6 +123,7 @@ final class WebSession {
     static let trainingPlanURL = URL(string: base + "/jsxsd/pyfa/pyfa_query")!
 
     static let homePath = "/jsxsd/framework/xsMainV.htmlx"
+    static let trainingPlanPath = "/jsxsd/pyfa/pyfa_query"
     static let timetablePath = "/jsxsd/xskb/xskb_list.do?viweType=0"
     static let selectCenterPath = "/jsxsd/xsxk/xklc_list"
     static let classroomPath = "/jsxsd/kbxx/jsjy_query"

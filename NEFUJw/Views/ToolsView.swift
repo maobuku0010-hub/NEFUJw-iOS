@@ -10,7 +10,11 @@ struct ToolsView: View {
             List {
                 Section("教务功能") {
                     NavigationLink {
-                        WebToolView(title: "网页版教务系统", path: WebSession.homePath)
+                        WebToolView(
+                            title: "网页版教务系统",
+                            path: WebSession.homePath,
+                            autoLandscape: true
+                        )
                     } label: {
                         ToolRow(icon: "house", title: "网页版教务系统", subtitle: "在应用内访问完整教务系统")
                     }
@@ -92,16 +96,28 @@ struct WebToolView: View {
 
     let title: String
     let path: String
+    let autoLandscape: Bool
+
+    init(title: String, path: String, autoLandscape: Bool = false) {
+        self.title = title
+        self.path = path
+        self.autoLandscape = autoLandscape
+    }
 
     private var isSelectCenter: Bool {
         path == WebSession.selectCenterPath
     }
 
     var body: some View {
-        WebViewContainer(controller: controller, url: WebSession.url(path: path))
+        WebViewContainer(
+            controller: controller,
+            url: WebSession.url(path: path),
+            fitLayout: autoLandscape
+        )
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .navigationBarBackButtonHidden(true)
+            .toolbar(.hidden, for: .tabBar)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button {
@@ -172,10 +188,16 @@ struct WebToolView: View {
                     model.activeGrabberController = controller
                 }
                 syncGrabber()
+                if autoLandscape {
+                    AppOrientation.lockLandscape()
+                }
             }
             .onDisappear {
                 if isSelectCenter, model.activeGrabberController === controller {
                     model.activeGrabberController = nil
+                }
+                if autoLandscape {
+                    AppOrientation.restore()
                 }
             }
             .onChange(of: model.grabberEnabled) { enabled in
@@ -224,12 +246,23 @@ final class WebController: NSObject, ObservableObject, WKNavigationDelegate, WKU
     var grabberConfig = GrabberConfig()
     private var didCreate = false
 
-    func makeWebViewIfNeeded(url: URL) {
+    func makeWebViewIfNeeded(url: URL, fitLayout: Bool = false) {
         guard !didCreate else { return }
         didCreate = true
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .default()
         config.defaultWebpagePreferences.allowsContentJavaScript = true
+        if fitLayout {
+            let userContent = WKUserContentController()
+            userContent.addUserScript(
+                WKUserScript(
+                    source: WebLayout.fitScript,
+                    injectionTime: .atDocumentEnd,
+                    forMainFrameOnly: true
+                )
+            )
+            config.userContentController = userContent
+        }
         let view = WKWebView(frame: .zero, configuration: config)
         view.customUserAgent = desktopUserAgent
         view.navigationDelegate = self
@@ -347,10 +380,11 @@ final class WebController: NSObject, ObservableObject, WKNavigationDelegate, WKU
 struct WebViewContainer: UIViewRepresentable {
     @ObservedObject var controller: WebController
     let url: URL
+    var fitLayout: Bool = false
 
     @MainActor
     func makeUIView(context: Context) -> WKWebView {
-        controller.makeWebViewIfNeeded(url: url)
+        controller.makeWebViewIfNeeded(url: url, fitLayout: fitLayout)
         return controller.webView ?? WKWebView()
     }
 

@@ -28,7 +28,13 @@ struct ExamView: View {
                     }
                 }
             }
-            .task { await model.autoRefreshExamIfNeeded() }
+            .task {
+                if model.examTerm.isEmpty {
+                    let term = model.homeTerm.isEmpty ? model.ttTerm : model.homeTerm
+                    if !term.isEmpty { model.examTerm = term }
+                }
+                await model.autoRefreshExamIfNeeded()
+            }
             .alert("日历", isPresented: $showAlert) {
                 Button("好", role: .cancel) {}
             } message: {
@@ -56,7 +62,7 @@ struct ExamView: View {
 
                 OptionMenu(
                     title: "考试类别",
-                    options: model.exam?.categories ?? [],
+                    options: (model.exam?.categories ?? []).withAll("全部"),
                     selected: model.examCategory,
                     disabled: model.examLoading
                 ) { value in
