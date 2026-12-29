@@ -48,6 +48,7 @@ enum PortalRoute {
     case academicProgress
     case makeupQuery
     case classroomUsage
+    case legacyTimetable
     case browser
     case unavailable
 }
@@ -64,7 +65,7 @@ struct PortalMenuItem: Identifiable {
 
     var isNative: Bool {
         switch route {
-        case .tab, .courseScores, .trainingPlan, .officialPlanPreview, .studentCard, .selectionResults, .graduateTimetable, .courseInfo, .graduationQuery, .academicProgress, .makeupQuery, .classroomUsage:
+        case .tab, .courseScores, .trainingPlan, .officialPlanPreview, .studentCard, .selectionResults, .graduateTimetable, .courseInfo, .graduationQuery, .academicProgress, .makeupQuery, .classroomUsage, .legacyTimetable:
             return true
         case .browser, .unavailable:
             return false
@@ -78,7 +79,7 @@ enum PortalCatalog {
         PortalMenuItem(id: "NEW_XSD_PYGL_PYFA_ZXJH", category: .cultivation, group: "培养方案", title: "教学执行计划", path: "/jsxsd/pyfa/pyfa_query", route: .trainingPlan, isWrite: false, symbol: "list.bullet.rectangle"),
         PortalMenuItem(id: "NEW_XSD_PYGL_WDKB_XQLLKB", category: .cultivation, group: "我的课表", title: "个人课表查询", path: "/jsxsd/xskb/xskb_list.do", route: .tab(.timetable), isWrite: false, symbol: "calendar"),
         PortalMenuItem(id: "NEW_XSD_PYGL_WDKB_YJSKBCX", category: .cultivation, group: "我的课表", title: "研究生课表查询", path: "/jsxsd/kbxx/yjskbcx", route: .graduateTimetable, isWrite: false, symbol: "calendar.badge.clock"),
-        PortalMenuItem(id: "NEW_XSD_PYGL_WDKB_GLKBCX", category: .cultivation, group: "我的课表", title: "各类课表查询", path: "/jsxsd/view/kbxx/kbcx/llsykb_frm.jsp", route: .browser, isWrite: false, symbol: "tablecells"),
+        PortalMenuItem(id: "NEW_XSD_PYGL_WDKB_GLKBCX", category: .cultivation, group: "我的课表", title: "各类课表查询", path: "/jsxsd/view/kbxx/kbcx/llsykb_frm.jsp", route: .legacyTimetable, isWrite: false, symbol: "tablecells"),
         PortalMenuItem(id: "NEW_XSD_PYGL_XKGL_NXSXKZX", category: .cultivation, group: "选课管理", title: "学生选课中心", path: "/jsxsd/xsxk/xklc_list", route: .browser, isWrite: true, symbol: "square.and.pencil"),
         PortalMenuItem(id: "NEW_XSD_PYGL_XKGL_XSXKJGCX", category: .cultivation, group: "选课管理", title: "选课结果查询", path: "/jsxsd/xkgl/xsxkjgcx", route: .selectionResults, isWrite: false, symbol: "checklist"),
         PortalMenuItem(id: "NEW_XSD_PYGL_XKGL_KKKCCX", category: .cultivation, group: "选课管理", title: "开课课程信息查询", path: "/jsxsd/xkgl/kkkcxxQuery", route: .courseInfo, isWrite: false, symbol: "book"),
@@ -116,6 +117,9 @@ enum PortalCatalog {
             return false
         }.map(\.title)
     }
+
+    /// 原生“各类课表查询”中仍由系统浏览器承载的子查询说明。
+    static let legacyTimeBrowserNote = "“各类课表查询”中的“按时间”子查询仍使用系统浏览器打开。"
 }
 
 @MainActor
@@ -152,6 +156,9 @@ struct PortalFunctionsView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+                Text(PortalCatalog.legacyTimeBrowserNote)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             } header: {
                 Text("说明")
             }
@@ -184,7 +191,7 @@ struct PortalFunctionsView: View {
             PortalMenuRow(item: item, badge: "未开放", trailing: .none)
                 .opacity(0.65)
 
-        case .courseScores, .trainingPlan, .officialPlanPreview, .studentCard, .selectionResults, .graduateTimetable, .courseInfo, .graduationQuery, .academicProgress, .makeupQuery, .classroomUsage:
+        case .courseScores, .trainingPlan, .officialPlanPreview, .studentCard, .selectionResults, .graduateTimetable, .courseInfo, .graduationQuery, .academicProgress, .makeupQuery, .classroomUsage, .legacyTimetable:
             NavigationLink {
                 destination(for: item)
             } label: {
@@ -218,6 +225,8 @@ struct PortalFunctionsView: View {
             MakeupQueryView()
         case .classroomUsage:
             ClassroomUsageView()
+        case .legacyTimetable:
+            LegacyTimetableView()
         default:
             EmptyView()
         }

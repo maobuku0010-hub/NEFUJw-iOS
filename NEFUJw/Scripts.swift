@@ -1062,6 +1062,192 @@ enum Scripts {
             .replacingOccurrences(of: "__URL__", with: jsonString(url))
     }
 
+    // MARK: - 各类课表查询（旧版）
+
+    /// 读取旧版课表查询表单中的学期与时间模式选项。
+    static let legacyTimetableMeta = #"""
+    (function(){
+      try{
+        function opts(id){
+          var e=document.getElementById(id);
+          if(!e) return [];
+          var out=[];
+          for(var i=0;i<e.options.length;i++){
+            var o=e.options[i];
+            var v=o.value||'';
+            if(v==='') continue;
+            out.push({value:v,label:(o.text||'').replace(/\s+/g,' ').trim()});
+          }
+          return out;
+        }
+        var t=document.getElementById('xnxq01id');
+        var m=document.getElementById('kbjcmsid');
+        return JSON.stringify({
+          login:!!(document.getElementById('userAccount')&&document.getElementById('userPassword')),
+          hasForm:!!document.getElementById('Form1'),
+          terms:opts('xnxq01id'),
+          modes:opts('kbjcmsid'),
+          selectedTerm:t?t.value:'',
+          selectedMode:m?m.value:''
+        });
+      }catch(e){
+        return JSON.stringify({login:false,hasForm:false,error:String(e)});
+      }
+    })()
+    """#
+
+    /// 等待旧版课表列表 iframe 中的 layui 数据就绪。
+    static let legacyTimetableReady = #"""
+    (function(){
+      try{
+        var f=document.getElementById('legacyResultFrame');
+        if(!f) return 'false';
+        var w=f.contentWindow,d=f.contentDocument;
+        if(!d) return 'false';
+        if(d.getElementById('userAccount')&&d.getElementById('userPassword')) return 'true';
+        if(w&&w.qz_option&&w.qz_option.data) return 'true';
+        if(d.getElementById('dataTables')&&d.getElementById('dataTotal')) return 'true';
+        return 'false';
+      }catch(e){ return 'false'; }
+    })()
+    """#
+
+    /// 从旧版课表列表页的 qz_option.data 中提取结构化课程行。
+    static let legacyTimetableExtract = #"""
+    (function(){
+      try{
+        if(document.getElementById('userAccount')&&document.getElementById('userPassword')) return JSON.stringify({login:true});
+        if(window.__legacyKbError) return JSON.stringify({error:String(window.__legacyKbError)});
+        var f=document.getElementById('legacyResultFrame');
+        if(!f) return JSON.stringify({error:'noresult'});
+        var w=f.contentWindow,d=f.contentDocument;
+        if(!d) return JSON.stringify({error:'noresult'});
+        if(d.getElementById('userAccount')&&d.getElementById('userPassword')) return JSON.stringify({login:true});
+        var opt=null;
+        try{ opt=w.qz_option; }catch(e){}
+        if(!opt||!Array.isArray(opt.data)) return JSON.stringify({error:'noresult'});
+        var rows=opt.data;
+        var total=rows.length;
+        var t=d.getElementById('dataTotal');
+        if(t){ var n=parseInt(t.value||'0',10); if(!isNaN(n)) total=n; }
+        return JSON.stringify({rows:rows,total:total});
+      }catch(e){
+        return JSON.stringify({error:'noresult'});
+      }
+    })()
+    """#
+
+    /// 在旧版课表查询页中注入结果 iframe、写入查询条件并提交到列表接口。
+    static func legacyTimetableSetup(
+        kind: String,
+        queryID: String,
+        name: String,
+        year: String,
+        term: String,
+        mode: String,
+        startWeek: String,
+        endWeek: String
+    ) -> String {
+        let entityJS: String
+        switch kind {
+        case LegacyTimetableKind.className.rawValue:
+            entityJS = """
+            setSelect('bjbh', qid, qname);
+            setAll('#xx04id, [name="xx04id"]', qid);
+            setAll('#bjmc, [name="bjmc"]', qname);
+            setAll('#xx04mc, [name="xx04mc"]', qname);
+            setAll('#bjxx, [name="bjxx"]', qname);
+            """
+        case LegacyTimetableKind.teacher.rawValue:
+            entityJS = """
+            setSelect('teacherID', qid, qname);
+            setAll('#jg0101id, [name="jg0101id"]', qid);
+            setAll('#jg0101mc, [name="jg0101mc"]', qname);
+            """
+        case LegacyTimetableKind.classroom.rawValue:
+            entityJS = """
+            setSelect('classroomID', qid, qname);
+            setAll('#jx0601id, [name="jx0601id"]', qid);
+            setAll('#jx0601mc, [name="jx0601mc"]', qname);
+            """
+        case LegacyTimetableKind.course.rawValue:
+            entityJS = """
+            setSelect('kcID', qid, qname);
+            setAll('#jx02id, [name="jx02id"]', qid);
+            setAll('#jx02mc, [name="jx02mc"]', qname);
+            """
+        case LegacyTimetableKind.student.rawValue:
+            entityJS = """
+            setAll('#xs0101id, [name="xs0101id"]', qid);
+            setAll('#xs0101xm, [name="xs0101xm"]', qname);
+            """
+        case LegacyTimetableKind.major.rawValue:
+            entityJS = """
+            setSelect('zy', qid, qname);
+            setAll('#zyxx, [name="zyxx"]', qname);
+            setSelect('rxnf', qyear, qyear);
+            """
+        default:
+            entityJS = ""
+        }
+        return """
+        (function(){
+          var qid=\(jsonString(queryID)), qname=\(jsonString(name)), qyear=\(jsonString(year));
+          var term=\(jsonString(term)), mode=\(jsonString(mode)), weekStart=\(jsonString(startWeek)), weekEnd=\(jsonString(endWeek));
+          function setAll(sel,val){
+            var els=[];
+            try{ els=Array.prototype.slice.call(document.querySelectorAll(sel)); }catch(e){}
+            for(var i=0;i<els.length;i++){
+              var el=els[i];
+              if(el.tagName==='SELECT'){
+                var ok=false;
+                for(var j=0;j<el.options.length;j++){ if(el.options[j].value===val){ ok=true; break; } }
+                if(!ok){ var o=document.createElement('option'); o.value=val; o.text=val; el.add(o,0); }
+                el.value=val;
+              }else{
+                el.value=val;
+              }
+            }
+          }
+          function setSelect(id,val,label){
+            var el=document.getElementById(id);
+            if(!el) return;
+            if(el.tagName==='SELECT'){
+              var ok=false;
+              for(var j=0;j<el.options.length;j++){ if(el.options[j].value===val){ ok=true; break; } }
+              if(!ok){ var o=document.createElement('option'); o.value=val; o.text=label; el.add(o,0); }
+              el.value=val;
+            }else{
+              el.value=val;
+            }
+          }
+          window.__legacyKbError='';
+          var form=document.getElementById('Form1');
+          if(!form){
+            window.__legacyKbError=(document.getElementById('userAccount')&&document.getElementById('userPassword'))?'login':'noform';
+            return window.__legacyKbError;
+          }
+          var ifr=document.getElementById('legacyResultFrame');
+          if(!ifr){
+            ifr=document.createElement('iframe');
+            ifr.id='legacyResultFrame';
+            ifr.name='legacyResultFrame';
+            ifr.style.display='none';
+            document.body.appendChild(ifr);
+          }
+          form.target='legacyResultFrame';
+          form.action='/jiaowu/pkgl/llsykb/llsykb_list.htmlx?nologin=0&pageSize=1000&PageNum=1';
+          \(entityJS)
+          setAll('#xnxq01id, [name="xnxq01id"]', term);
+          setAll('#kbjcmsid, [name="kbjcmsid"]', mode);
+          setAll('#zc, #skzc, [name="zc"]', weekStart);
+          setAll('#jszc, [name="jszc"]', weekEnd);
+          form.submit();
+          return 'submitted';
+        })()
+        """
+    }
+
     // MARK: - 构造工具
 
     /// 生成 layui 表单查询脚本：表单就绪后填入筛选值，并点击页面自带查询按钮。
