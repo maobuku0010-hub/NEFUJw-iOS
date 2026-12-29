@@ -225,13 +225,9 @@ struct TrainingPlanView: View {
             }
 
             NavigationLink {
-                WebToolView(
-                    title: "网页版培养方案",
-                    path: WebSession.trainingPlanPath,
-                    autoLandscape: true
-                )
+                OfficialPlanPreviewView()
             } label: {
-                Label("在网页版教务系统中查看", systemImage: "safari")
+                Label("官方培养方案预览", systemImage: "doc.richtext")
                     .font(.subheadline)
             }
         }

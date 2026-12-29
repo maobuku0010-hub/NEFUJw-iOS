@@ -826,6 +826,33 @@ enum Scripts {
     })()
     """#
 
+    /// 在登录页面内用 fetch 读取文本/JSON 接口，结果放在 window.__ft（同源 Cookie + AJAX 头）。
+    static func fetchText(url: String) -> String {
+        #"""
+        (function(){
+          window.__ft={done:false,ok:false,status:0,ct:'',text:'',login:false,error:''};
+          fetch(__URL__,{
+            credentials:'include',
+            headers:{'X-Requested-With':'XMLHttpRequest','Accept':'application/json, text/html, */*; q=0.01'}
+          }).then(function(r){
+            window.__ft.status=r.status;
+            window.__ft.ct=r.headers.get('content-type')||'';
+            window.__ft.ok=r.ok;
+            return r.text();
+          }).then(function(t){
+            window.__ft.text=t;
+            window.__ft.login=t.indexOf('userAccount')>=0&&t.indexOf('userPassword')>=0;
+            window.__ft.done=true;
+          }).catch(function(e){
+            window.__ft.error=String(e);
+            window.__ft.done=true;
+          });
+          return 'started';
+        })()
+        """#
+            .replacingOccurrences(of: "__URL__", with: jsonString(url))
+    }
+
     /// 在当前已登录页面内下载教务文件（如课表导出），结果放在 window.__dl。
     static func downloadFile(url: String) -> String {
         #"""

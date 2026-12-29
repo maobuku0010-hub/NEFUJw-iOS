@@ -5,19 +5,36 @@ import WebKit
 
 @MainActor
 struct ToolsView: View {
+    @Binding var selectedTab: MainTab
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.openURL) private var openURL
+
+    init(selectedTab: Binding<MainTab>) {
+        _selectedTab = selectedTab
+    }
+
     var body: some View {
         NavigationStack {
             List {
                 Section("教务功能") {
                     NavigationLink {
-                        WebToolView(
-                            title: "网页版教务系统",
-                            path: WebSession.homePath,
-                            autoLandscape: true
-                        )
+                        PortalFunctionsView(selectedTab: $selectedTab)
                     } label: {
-                        ToolRow(icon: "house", title: "网页版教务系统", subtitle: "在应用内访问完整教务系统")
+                        ToolRow(icon: "square.grid.2x2", title: "全部教务功能", subtitle: "按门户菜单查看全部教务功能")
                     }
+
+                    Button {
+                        openURL(WebSession.homeURL)
+                    } label: {
+                        HStack(spacing: 8) {
+                            ToolRow(icon: "house", title: "网页版教务系统", subtitle: "在系统默认浏览器中打开完整教务系统")
+                            Spacer(minLength: 0)
+                            Image(systemName: "arrow.up.right.square")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .buttonStyle(.plain)
 
                     NavigationLink {
                         CourseScoreView()
@@ -32,23 +49,30 @@ struct ToolsView: View {
                     }
 
                     NavigationLink {
-                        WebToolView(title: "学生选课中心", path: WebSession.selectCenterPath)
-                    } label: {
-                        ToolRow(icon: "square.and.pencil", title: "学生选课中心", subtitle: "查看选课轮次并进入选课")
-                    }
-
-                    NavigationLink {
                         WebToolView(title: "教室使用情况", path: WebSession.classroomPath)
                     } label: {
                         ToolRow(icon: "mappin.and.ellipse", title: "教室使用情况", subtitle: "按周次或日期查询教室空闲与占用")
                     }
                 }
 
+                if model.grabberEnabled {
+                    Section("选课辅助") {
+                        NavigationLink {
+                            WebToolView(title: "抢课助手选课页", path: WebSession.selectCenterPath)
+                        } label: {
+                            ToolRow(icon: "bolt.fill", title: "抢课助手选课页", subtitle: "应用内选课页面，供现有抢课助手使用")
+                        }
+                    }
+                }
+
                 Section {
-                    Text("网页功能使用应用内浏览器打开教务官方页面；课程成绩与培养方案为原生页面，数据同样来自教务页面本身。")
+                    Text("“全部教务功能”按教务门户菜单汇总全部入口：查看/查询类功能在应用内显示，选课、报名、申请等写入操作使用系统默认浏览器打开。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    Text("抢课助手默认关闭，需在设置中同意免责声明后开启；仅用于技术学习交流，请遵守学校教务系统的使用规定。")
+                    Text("“网页版教务系统”使用系统默认浏览器打开；教室使用情况暂为应用内网页，后续会补齐原生页面。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Text("抢课助手默认关闭，需在设置中同意免责声明后开启；开启后可从本页进入专门的应用内选课页面。仅用于技术学习交流，请遵守学校教务系统的使用规定。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 } header: {

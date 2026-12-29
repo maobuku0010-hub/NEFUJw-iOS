@@ -22,18 +22,25 @@ struct RootView: View {
 
 @MainActor
 struct MainTabView: View {
+    @State private var selectedTab: MainTab = .timetable
+
     var body: some View {
-        TabView {
+        TabView(selection: $selectedTab) {
             TimetableView()
                 .tabItem { Label("课表", systemImage: "calendar") }
+                .tag(MainTab.timetable)
             ExamView()
                 .tabItem { Label("考试", systemImage: "pencil.and.list.clipboard") }
+                .tag(MainTab.exams)
             GradeView()
                 .tabItem { Label("成绩", systemImage: "chart.bar.doc.horizontal") }
-            ToolsView()
+                .tag(MainTab.grades)
+            ToolsView(selectedTab: $selectedTab)
                 .tabItem { Label("工具", systemImage: "wrench.and.screwdriver") }
+                .tag(MainTab.tools)
             SettingsView()
                 .tabItem { Label("设置", systemImage: "gearshape") }
+                .tag(MainTab.settings)
         }
     }
 }

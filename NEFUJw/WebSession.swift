@@ -121,6 +121,7 @@ final class WebSession {
     static let gradeURL = URL(string: base + "/jsxsd/kscj/xsgccj_query")!
     static let courseScoreURL = URL(string: base + "/jsxsd/kscj/cjcx_frm")!
     static let trainingPlanURL = URL(string: base + "/jsxsd/pyfa/pyfa_query")!
+    static let planPreviewURL = URL(string: base + "/jsxsd/pyfa/pyfapdf_query")!
 
     static let homePath = "/jsxsd/framework/xsMainV.htmlx"
     static let trainingPlanPath = "/jsxsd/pyfa/pyfa_query"
@@ -202,10 +203,10 @@ final class WebSession {
     }
 
     /// 在当前登录状态下通过页面 fetch 下载文件（例如课表导出 xls）。
-    func download(url: URL) async -> Data? {
+    func download(url: URL, base: URL = WebSession.homeURL) async -> Data? {
         let fetcher = PageFetcher()
         defer { fetcher.close() }
-        guard await fetcher.load(Self.homeURL, timeout: 30) else { return nil }
+        guard await fetcher.load(base, timeout: 30) else { return nil }
         _ = await fetcher.evaluate(Scripts.downloadFile(url: url.absoluteString))
         for _ in 0..<200 {
             try? await Task.sleep(nanoseconds: 300_000_000)
@@ -218,6 +219,29 @@ final class WebSession {
                     return data
                 }
                 return nil
+            }
+        }
+        return nil
+    }
+
+    /// 在已登录页面内请求文本/JSON 接口（不打开接口地址，保留页面的 Cookie 与 Referer）。
+    func fetchText(url: URL, base: URL = WebSession.homeURL) async -> WebTextResponse? {
+        let fetcher = PageFetcher()
+        defer { fetcher.close() }
+        guard await fetcher.load(base, timeout: 30) else { return nil }
+        _ = await fetcher.evaluate(Scripts.fetchText(url: url.absoluteString))
+        for _ in 0..<150 {
+            try? await Task.sleep(nanoseconds: 200_000_000)
+            guard let raw = await fetcher.evaluate("JSON.stringify(window.__ft||null)"),
+                  let root = Parser.object(raw) else { continue }
+            if Parser.bool(root["done"]) {
+                return WebTextResponse(
+                    text: Parser.string(root["text"]),
+                    isLogin: Parser.bool(root["login"]),
+                    status: Parser.int(root["status"]),
+                    contentType: Parser.string(root["ct"]),
+                    error: Parser.string(root["error"])
+                )
             }
         }
         return nil
@@ -275,4 +299,12 @@ final class WebSession {
         }
         return .failure("登录未完成，请检查账号密码或稍后重试")
     }
+}
+
+struct WebTextResponse {
+    let text: String
+    let isLogin: Bool
+    let status: Int
+    let contentType: String
+    let error: String
 }
