@@ -844,6 +844,100 @@ enum Scripts {
     })()
     """#
 
+    /// 学业完成情况 iframe：提取学分总览、公选课要求和各课程性质明细。
+    static let academicProgress = #"""
+    (function(){
+      function clean(s){ return String(s==null?'':s).replace(/\s+/g,' ').trim(); }
+      function subTable(sub){
+        var headerEl=sub.querySelector('.sub-table-header-tr');
+        var headers=headerEl?Array.from(headerEl.querySelectorAll('.header-th-cell')).map(function(e){return clean(e.innerText);}):[];
+        var rows=Array.from(sub.querySelectorAll(':scope > .list-tr')).map(function(row){
+          return Array.from(row.querySelectorAll('.list-td-cell')).map(function(e){return clean(e.innerText);});
+        });
+        return {headers:headers,rows:rows};
+      }
+      var out={
+        login:!!(document.getElementById('userAccount')&&document.getElementById('userPassword')),
+        hasPlan:!!document.querySelector('.mod-curriculum-system'),
+        title:'',summaryHeaders:[],summaryRows:[],electiveHeaders:[],electiveRows:[],sections:[]
+      };
+      var titleEl=document.querySelector('.header-item-text');
+      out.title=clean(titleEl&&titleEl.innerText);
+      var total=document.querySelector('.total-list');
+      if(total){
+        var head=total.querySelector(':scope > .list-header-tr');
+        if(head) out.summaryHeaders=Array.from(head.querySelectorAll('.header-th-cell')).map(function(e){return clean(e.innerText);});
+        out.summaryRows=Array.from(total.children).filter(function(el){
+          return el.classList && (el.classList.contains('list-tr')||el.classList.contains('total-tr'));
+        }).map(function(row){
+          return Array.from(row.querySelectorAll('.list-td-cell')).map(function(e){return clean(e.innerText);});
+        });
+      }
+      var subs=Array.from(document.querySelectorAll('.sub-table'));
+      var elective=null;
+      for(var i=0;i<subs.length;i++){
+        var first=headCell(subs[i]);
+        if(first==='公选课'){ elective=subs[i]; break; }
+      }
+      if(elective){
+        var electionData=subTable(elective);
+        out.electiveHeaders=electionData.headers;
+        out.electiveRows=electionData.rows;
+      }
+      var sectionTitles=Array.from(document.querySelectorAll('.header-content-title'));
+      for(var j=0;j<sectionTitles.length;j++){
+        var ht=sectionTitles[j];
+        var sectionEl=ht.closest('.mod-item-detail');
+        if(!sectionEl) continue;
+        var directSub=null;
+        for(var k=0;k<sectionEl.children.length;k++){
+          var child=sectionEl.children[k];
+          if(child.classList && child.classList.contains('sub-table')){ directSub=child; break; }
+        }
+        var data=directSub?subTable(directSub):{headers:[],rows:[]};
+        var prefixEl=ht.querySelector('.header-title-text');
+        var nameEls=Array.from(ht.querySelectorAll('.header-title-blod.jClassName'));
+        var nameEl=null;
+        for(var n=0;n<nameEls.length;n++){
+          if(clean(nameEls[n].innerText).length>0){ nameEl=nameEls[n]; break; }
+        }
+        var reqEl=ht.querySelector('.study-info-label');
+        var completed='',remaining='';
+        var items=Array.from(ht.querySelectorAll('.study-number-item'));
+        for(var m=0;m<items.length;m++){
+          var item=items[m];
+          var label=clean(Array.from(item.childNodes).filter(function(node){return node.nodeType===3;}).map(function(node){return node.textContent;}).join(' '));
+          var valEl=item.querySelector('.study-number');
+          var val=clean(valEl&&valEl.innerText);
+          if(label.indexOf('已修')>=0) completed=val;
+          if(label.indexOf('还需')>=0) remaining=val;
+        }
+        var progress=0;
+        var bar=ht.querySelector('.layui-progress-bar');
+        if(bar){
+          var style=bar.getAttribute('style')||'';
+          var match=style.match(/width\s*:\s*([0-9.]+)%/);
+          if(match) progress=parseFloat(match[1]);
+        }
+        out.sections.push({
+          prefix:clean(prefixEl&&prefixEl.innerText).replace(/[:：]\s*$/,''),
+          name:clean(nameEl&&nameEl.innerText),
+          requirement:clean(reqEl&&reqEl.innerText),
+          completed:completed,
+          remaining:remaining,
+          progress:progress,
+          headers:data.headers,
+          rows:data.rows
+        });
+      }
+      return JSON.stringify(out);
+      function headCell(sub){
+        var e=sub.querySelector('.sub-table-header-tr .header-th-cell');
+        return clean(e&&e.innerText);
+      }
+    })()
+    """#
+
     /// 在登录页面内用 fetch 读取文本/JSON 接口，结果放在 window.__ft（同源 Cookie + AJAX 头）。
     static func fetchText(url: String) -> String {
         #"""

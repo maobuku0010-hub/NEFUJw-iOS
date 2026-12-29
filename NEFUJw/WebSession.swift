@@ -125,6 +125,10 @@ final class WebSession {
     static let studentCardURL = URL(string: base + "/jsxsd/grxx/xsxx")!
     static let studentCardPDFURL = URL(string: base + "/jsxsd/grxx/xsxx_printpdf.do")!
     static let courseInfoURL = URL(string: base + "/jsxsd/xkgl/kkkcxxQuery")!
+    static let graduationQueryURL = URL(string: base + "/jsxsd/xxwcqk/byqkcx.do")!
+    static let academicProgressURL = URL(string: base + "/jsxsd/xxwcqk/xxwcqk_idxOntx.do")!
+    static let academicProgressFrameURL = URL(string: base + "/jsxsd/xxwcqk/xxwcqkOnkclb.do?isdb=0&xs0101id=")!
+    static let makeupQueryURL = URL(string: base + "/jsxsd/kscj/bkbm_query")!
 
     static let homePath = "/jsxsd/framework/xsMainV.htmlx"
     static let trainingPlanPath = "/jsxsd/pyfa/pyfa_query"
